@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="facebook-domain-verification" content="p9l1m14i5x4c8q7dlplfmog9xywhnf" />
+<!-- Píxel de Meta (conjunto "Lilen Marquez - Tienda web") -->
+<script>
+!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+fbq('init', '1520374060003633');
+fbq('track', 'PageView');
+</script>
+<noscript><img height="1" width="1" style="display:none" alt="" src="https://www.facebook.com/tr?id=1520374060003633&ev=PageView&noscript=1"></noscript>
 <title>Lilén Márquez Indumentaria | Tienda online oficial</title>
 <meta name="description" content="Tienda online oficial de Lilén Márquez Indumentaria. Jeans, camperas, conjuntos, vestidos y más. Envíos a todo el país.">
 <link rel="canonical" href="https://lilenmarquez.com.ar/">
@@ -278,7 +285,9 @@
   <div class="wrap">
     <span class="marca">Lilén Márquez</span>
     <span id="pieIg"></span>
+    <span id="pieWa"></span>
     <button class="link" id="btnPrivacidad">Privacidad</button>
+    <button class="link" id="btnArrep">Botón de arrepentimiento</button>
   </div>
 </footer>
 
@@ -312,6 +321,16 @@
   <div class="sheet-body">
     <p>Usamos tus datos (nombre, WhatsApp, email y dirección) solo para gestionar tus pedidos y comunicarnos con vos sobre ellos. No los compartimos con terceros.</p>
     <p>Podés pedirnos ver, corregir o borrar tus datos cuando quieras escribiéndonos por WhatsApp. Ley 25.326 de Protección de Datos Personales.</p>
+    <p>Usamos el píxel de Meta para medir qué productos se ven y cuántas compras llegan desde nuestros anuncios de Instagram y Facebook. Podés bloquearlo desde la configuración de tu navegador o de tu cuenta de Meta.</p>
+  </div>
+</section>
+
+<section class="sheet modal" id="mArrep" role="dialog" aria-modal="true" aria-label="Botón de arrepentimiento">
+  <div class="sheet-head"><h2>Botón de arrepentimiento</h2><button class="x" data-close aria-label="Cerrar">&times;</button></div>
+  <div class="sheet-body">
+    <p>Si compraste online, tenés <strong>10 días corridos</strong> desde que recibiste o retiraste el pedido para arrepentirte de la compra, sin dar explicaciones (art. 34, Ley 24.240 de Defensa del Consumidor).</p>
+    <p>Escribinos por WhatsApp con tu número de pedido. Dentro de las 24 horas te respondemos con un código de trámite y te contamos cómo seguir.</p>
+    <div style="margin-top:16px" id="arrepAccion"></div>
   </div>
 </section>
 
@@ -330,6 +349,8 @@ const store = {
   get(k, d){ try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
   set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
 };
+// Eventos del píxel de Meta: si el script no cargó (bloqueador de anuncios) no rompe nada
+function px(evento, datos){ try { if (window.fbq) fbq('track', evento, datos); } catch {} }
 function toast(msg){ const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', 2400); }
 function errMsg(e){ return (e && (e.message || e.error_description)) || 'No se pudo completar. Probá de nuevo en un momento.'; }
 const ESTADOS = { pendiente:'Esperando pago', pagado:'Pago confirmado', enviado:'Enviado', entregado:'Entregado', cancelado:'Cancelado', vencido:'Vencido' };
@@ -398,6 +419,8 @@ function precioHTML(p, v){
   return (varia ? 'Desde ' : '') + plata(min) + (!varia && p.precio_anterior > min ? `<span class="old">${plata(p.precio_anterior)}</span>` : '');
 }
 function nombreVar(v){ return [v.talle !== 'Único' ? 'Talle ' + v.talle : '', v.color].filter(Boolean).join(', '); }
+// 5491131619088 -> 11 3161-9088 (si no reconoce el formato, lo deja como viene)
+function telLindo(n){ const m = String(n || '').replace(/\D/g, '').match(/^549?(11)(\d{4})(\d{4})$/); return m ? `${m[1]} ${m[2]}-${m[3]}` : String(n || ''); }
 function waUrl(texto){ return cfg.whatsapp ? `https://wa.me/${cfg.whatsapp}${texto ? '?text=' + encodeURIComponent(texto) : ''}` : null; }
 
 function pintarConfig(){
@@ -411,7 +434,7 @@ function pintarConfig(){
   if (cfg.costo_envio > 0) info.unshift(`Envíos a todo el país por ${plata(cfg.costo_envio)}. También podés retirar sin cargo.`);
   if (info.length){ $('#info').hidden = false; $('#infoLista').innerHTML = info.map(i => `<li>${esc(i)}</li>`).join(''); }
   if (cfg.compra_minima > 0) $('#pasoMin').textContent = `Elegí talle y sumalo a la bolsa. La compra mínima es de ${plata(cfg.compra_minima)}.`;
-  const wa = waUrl(); if (wa){ $('#waFlot').href = wa; $('#waFlot').hidden = false; }
+  const wa = waUrl(); if (wa){ $('#waFlot').href = wa; $('#waFlot').hidden = false; $('#pieWa').innerHTML = `<a href="${esc(wa)}" target="_blank" rel="noopener">WhatsApp ${esc(telLindo(cfg.whatsapp))}</a>`; }
   if (cfg.instagram){ const u = cfg.instagram.replace(/^@/, ''); $('#pieIg').innerHTML = `<a href="https://instagram.com/${encodeURIComponent(u)}" target="_blank" rel="noopener">Instagram @${esc(u)}</a>`; }
 }
 function pintarArcos(){
@@ -508,12 +531,20 @@ function verProducto(id){
       attrs.forEach((_, k) => { if (k !== i && elegido[k] !== null && !disponible(k, elegido[k])) elegido[k] = null; });
       pintar();
     });
-    const add = $('#add'); if (add) add.onclick = () => { if (agregar(sel)) { cerrar(); toast('Sumado a la bolsa'); } };
+    const add = $('#add'); if (add) add.onclick = () => {
+      const vSel = sel;
+      if (agregar(vSel)) {
+        const x = varPorId(vSel);
+        px('AddToCart', { content_ids: [String(p.id)], content_name: p.nombre, content_type: 'product', value: x ? pv(x.p, x.v) : Number(p.precio), currency: 'ARS' });
+        cerrar(); toast('Sumado a la bolsa');
+      }
+    };
     const gal = $('#gal'), dots = document.querySelectorAll('.dots i');
     if (dots.length){ const marcar = () => { const i = Math.round(gal.scrollLeft / gal.clientWidth); dots.forEach((d, k) => d.style.background = k === i ? 'var(--peony)' : ''); }; gal.onscroll = marcar; marcar(); }
   };
   pintar(); abrir('#mProd');
   ponerUrlProducto(p);
+  px('ViewContent', { content_ids: [String(p.id)], content_name: p.nombre, content_category: p.categoria || undefined, content_type: 'product', value: Number(p.precio), currency: 'ARS' });
 }
 // Cada producto tiene su propio link (?p=ID): sirve para compartir en Instagram y para que Google lo indexe
 const TITULO_BASE = document.title;
@@ -581,6 +612,7 @@ function verCarrito(){
 const PROVINCIAS = ['Buenos Aires', 'CABA', 'Catamarca', 'Chaco', 'Chubut', 'Córdoba', 'Corrientes', 'Entre Ríos', 'Formosa', 'Jujuy', 'La Pampa', 'La Rioja', 'Mendoza', 'Misiones', 'Neuquén', 'Río Negro', 'Salta', 'San Juan', 'San Luis', 'Santa Cruz', 'Santa Fe', 'Santiago del Estero', 'Tierra del Fuego', 'Tucumán'];
 async function checkout(){
   $('#cartTitle').textContent = 'Tus datos';
+  px('InitiateCheckout', { content_ids: cart.map(i => { const x = varPorId(i.variante_id); return x ? String(x.p.id) : null; }).filter(Boolean), content_type: 'product', num_items: cart.reduce((s, i) => s + i.cant, 0), value: totalCarrito(), currency: 'ARS' });
   let pre = store.get('lilen-datos', {});
   if (session){
     const { data } = await sb.from('tienda_clientes').select('*').eq('id', session.user.id).maybeSingle();
@@ -649,6 +681,11 @@ async function checkout(){
       p_provincia: entrega === 'envio' ? datos.provincia : null, p_localidad: entrega === 'envio' ? datos.localidad : null
     });
     if (error){ b.disabled = false; b.textContent = 'Confirmar pedido'; cargar(); return mostrarErr(errMsg(error)); }
+    // El pedido queda reservado y se paga por transferencia: lo contamos como compra al confirmarlo
+    try {
+      const ids = cart.map(i => { const x = varPorId(i.variante_id); return x ? String(x.p.id) : null; }).filter(Boolean);
+      if (window.fbq) fbq('track', 'Purchase', { content_ids: ids, content_type: 'product', num_items: cart.reduce((s, i) => s + i.cant, 0), value: Number(data.total) || totalCarrito(), currency: 'ARS' }, { eventID: 'pedido-' + data.id });
+    } catch {}
     cart = []; guardarCarrito(); cargar();
     confirmado(data, resumen, datos);
   }
@@ -768,6 +805,11 @@ async function verCuenta(){
 $('#btnCarrito').onclick = verCarrito;
 $('#btnCuenta').onclick = verCuenta;
 $('#btnPrivacidad').onclick = () => abrir('#mPriv');
+$('#btnArrep').onclick = () => {
+  const wa = waUrl('Hola, quiero arrepentirme de mi compra. Mi pedido es el #');
+  $('#arrepAccion').innerHTML = wa ? `<a class="btn wa" href="${esc(wa)}" target="_blank" rel="noopener">Pedir la baja por WhatsApp</a>` : '<p class="hint">Escribinos por Instagram con tu número de pedido.</p>';
+  abrir('#mArrep');
+};
 sb.auth.onAuthStateChange((ev, s) => {
   session = s;
   if (ev === 'PASSWORD_RECOVERY') setTimeout(async () => {
