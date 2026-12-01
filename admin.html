@@ -106,7 +106,23 @@ const fecha = d => new Date(d).toLocaleString('es-AR', { day:'2-digit', month:'2
 function toast(m){ const t = $('#toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', 2200); }
 const em = e => (e && e.message) || 'Error';
 const ESTADOS = { pendiente:'Esperando pago', pagado:'Pagado', enviado:'Enviado', entregado:'Entregado', cancelado:'Cancelado', vencido:'Vencido' };
-function waLink(n){ let d = String(n).replace(/\D/g, ''); if (d.startsWith('0')) d = d.slice(1); if (!d.startsWith('54')) d = '549' + d; return 'https://wa.me/' + d; }
+// Normaliza cualquier forma en que las clientas escriben un celular argentino al formato de WhatsApp: 549 + área + número (10 dígitos).
+// Acepta: +54 9 11 7671-9638 · 5491176719638 · 541176719638 · 011 15 7671 9638 · 11 15 7671 9638 · 1176719638 · 0054…
+function telAR(n){
+  let d = String(n || '').replace(/\D/g, '');
+  if (d.startsWith('00')) d = d.slice(2);
+  if (d.startsWith('54')) d = d.slice(2);
+  if (d.startsWith('9') && d.length === 11) d = d.slice(1);   // el 9 de celular internacional
+  if (d.startsWith('0')) d = d.slice(1);                       // 0 de larga distancia
+  if (d.length === 12){                                        // tiene el "15" después del código de área (2, 3 o 4 dígitos)
+    for (const k of [2, 3, 4]) if (d.substr(k, 2) === '15'){ d = d.slice(0, k) + d.slice(k + 2); break; }
+  }
+  return d.length === 10 ? '549' + d : null;                   // null: no se pudo reconocer
+}
+function waLink(n){ const t = telAR(n); return 'https://wa.me/' + (t || String(n || '').replace(/\D/g, '')); }
+// Número para mostrar: +54 9 y los 10 dígitos (si no se reconoce, se muestra como lo escribió)
+function telLindo(n){ const t = telAR(n); return t ? '+54 9 ' + t.slice(3) : String(n || ''); }
+
 
 let tab = 'pedidos', filtro = 'pendiente', soyAdmin = false;
 const PESTANAS = { pedidos:'Pedidos', productos:'Productos', categorias:'Categorías', clientas:'Clientas', ajustes:'Ajustes' };
@@ -172,7 +188,7 @@ async function pedidos(){
     ${(data || []).length ? '' : '<p class="muted" style="padding:30px 0;text-align:center">No hay pedidos acá.</p>'}
     ${(data || []).map(p => `<div class="card">
       <div class="row"><strong>#${p.id}</strong><span class="state ${p.estado}">${ESTADOS[p.estado]}</span><span class="muted">${fecha(p.creado)}</span><span class="sp"></span><span class="prendas">${(n => n + (n === 1 ? ' prenda' : ' prendas'))(p.tienda_pedido_items.reduce((t, i) => t + (i.cant || 0), 0))}</span><strong>${plata(p.total)}</strong></div>
-      <div style="margin:8px 0">${esc(p.nombre)} · <a href="${waLink(p.whatsapp)}" target="_blank" rel="noopener">${esc(p.whatsapp)}</a>${p.email ? ' · ' + esc(p.email) : ''}</div>
+      <div style="margin:8px 0">${esc(p.nombre)} · <a href="${waLink(p.whatsapp)}" target="_blank" rel="noopener" title="Abrir en WhatsApp">${esc(telLindo(p.whatsapp))}</a>${telAR(p.whatsapp) ? '' : ' <span class="muted" style="font-size:12px">(revisá el número)</span>'}${p.email ? ' · ' + esc(p.email) : ''}</div>
       <div class="muted">${p.entrega === 'envio' ? 'Envío: ' + esc(p.direccion) : 'Retira en el local'}${p.notas ? ' · Nota: ' + esc(p.notas) : ''}${p.envio ? ' · Envío ' + plata(p.envio) : ''}</div>
       <div class="items-ped">${p.tienda_pedido_items.map(i => { const pr = prodDe(i); const f = pr && pr.fotos && pr.fotos[0]; if (pr) fotosPedidos.set(pr.id, pr); return `<div class="item-ped">
         ${f ? `<button class="item-foto" data-verfoto="${pr.id}" aria-label="Ver fotos de ${esc(i.nombre)}"><img src="${esc(f)}" alt="" loading="lazy"></button>` : '<div class="item-foto sin">Sin foto</div>'}
@@ -607,7 +623,7 @@ async function listar(){
   const { data, error } = await q;
   $('#tc').innerHTML = error ? `<tr><td>${esc(em(error))}</td></tr>` : `<tr><th>Nombre</th><th>Email</th><th>WhatsApp</th><th>Localidad</th></tr>` +
     (data || []).map(c => `<tr><td>${esc(c.nombre)} ${esc(c.apellido)}</td><td>${esc(c.email)}</td>
-      <td>${c.whatsapp ? `<a href="${waLink(c.whatsapp)}" target="_blank" rel="noopener">${esc(c.whatsapp)}</a>` : ''}</td><td>${esc(c.ciudad)}</td></tr>`).join('') +
+      <td>${c.whatsapp ? `<a href="${waLink(c.whatsapp)}" target="_blank" rel="noopener">${esc(telLindo(c.whatsapp))}</a>` : ''}</td><td>${esc(c.ciudad)}</td></tr>`).join('') +
     ((data || []).length === 50 ? '<tr><td colspan="4" class="muted">Mostrando 50. Buscá para filtrar.</td></tr>' : '');
 }
 async function importar(file){
