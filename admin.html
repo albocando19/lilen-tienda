@@ -62,6 +62,18 @@
     #vars .v-vis input{width:22px;height:22px}
   }
   .prendas{background:#B0275F;color:#fff;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600;white-space:nowrap}
+  .link-btn{border:0;background:none;padding:2px 0;color:#B0275F;cursor:pointer;font-size:13px;text-decoration:underline}
+  details.ped{padding:0}
+  .ped-sum{list-style:none;cursor:pointer;padding:12px 14px;display:block}
+  .ped-sum::-webkit-details-marker{display:none}
+  .ped-l1{display:flex;align-items:center;gap:8px;min-width:0}
+  .ped-nom{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+  .ped-l2{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px;font-size:13px}
+  .flecha{transition:transform .15s;color:var(--muted)}
+  details.ped[open] .flecha{transform:rotate(180deg)}
+  details.ped[open] .ped-sum{border-bottom:1px solid var(--line)}
+  .ped-body{padding:10px 14px 14px}
+  @media(prefers-reduced-motion:reduce){.flecha{transition:none}}
   .items-ped{display:flex;flex-direction:column;gap:8px;margin:10px 0}
   .item-ped{display:flex;gap:10px;align-items:flex-start}
   .item-foto{flex:none;width:56px;height:70px;border-radius:6px;overflow:hidden;border:1px solid var(--line);padding:0;background:#efe9e1;cursor:zoom-in}
@@ -157,6 +169,7 @@ function login(msg){
 
 // ---------- pedidos ----------
 let fotosPedidos = new Map();
+const abiertos = new Set();   // pedidos desplegados
 // Visor de fotos a pantalla completa (se cierra tocando afuera, con la ✕ o con Escape)
 function verFotos(pr){
   if (!pr || !pr.fotos || !pr.fotos.length) return;
@@ -186,8 +199,15 @@ async function pedidos(){
   M.innerHTML = `<div class="filters">${fs.map(f => `<button class="chip ${f === filtro ? 'on' : ''}" data-f="${f}">${f === 'todos' ? 'Todos' : ESTADOS[f]}</button>`).join('')}</div>
     ${error ? `<div class="card">${esc(em(error))}</div>` : ''}
     ${(data || []).length ? '' : '<p class="muted" style="padding:30px 0;text-align:center">No hay pedidos acá.</p>'}
-    ${(data || []).map(p => `<div class="card">
-      <div class="row"><strong>#${p.id}</strong><span class="state ${p.estado}">${ESTADOS[p.estado]}</span><span class="muted">${fecha(p.creado)}</span><span class="sp"></span><span class="prendas">${(n => n + (n === 1 ? ' prenda' : ' prendas'))(p.tienda_pedido_items.reduce((t, i) => t + (i.cant || 0), 0))}</span><strong>${plata(p.total)}</strong></div>
+    ${(data || []).length > 1 ? `<div class="row" style="margin:4px 0 8px"><span class="muted sp" style="font-size:13px">${data.length} pedidos · tocá uno para ver el detalle</span>
+      <button class="link-btn" id="abrirTodos">Abrir todos</button><button class="link-btn" id="cerrarTodos">Cerrar todos</button></div>` : ''}
+    ${(data || []).map(p => { const n = p.tienda_pedido_items.reduce((t, i) => t + (i.cant || 0), 0); return `<details class="card ped" data-ped="${p.id}" ${abiertos.has(p.id) ? 'open' : ''}>
+      <summary class="ped-sum">
+        <div class="ped-l1"><strong>#${p.id}</strong> <span class="ped-nom">${esc(p.nombre)}</span><span class="sp"></span><strong>${plata(p.total)}</strong></div>
+        <div class="ped-l2"><span class="state ${p.estado}">${ESTADOS[p.estado]}</span><span class="prendas">${n} ${n === 1 ? 'prenda' : 'prendas'}</span>
+          <span class="muted">${p.entrega === 'envio' ? '📦 Envío' : '🏬 Retira'}</span><span class="sp"></span><span class="muted">${fecha(p.creado)}</span><span class="flecha" aria-hidden="true">▾</span></div>
+      </summary>
+      <div class="ped-body">
       <div style="margin:8px 0">${esc(p.nombre)} · <a href="${waLink(p.whatsapp)}" target="_blank" rel="noopener" title="Abrir en WhatsApp">${esc(telLindo(p.whatsapp))}</a>${telAR(p.whatsapp) ? '' : ' <span class="muted" style="font-size:12px">(revisá el número)</span>'}${p.email ? ' · ' + esc(p.email) : ''}</div>
       <div class="muted">${p.entrega === 'envio' ? 'Envío: ' + esc(p.direccion) : 'Retira en el local'}${p.notas ? ' · Nota: ' + esc(p.notas) : ''}${p.envio ? ' · Envío ' + plata(p.envio) : ''}</div>
       <div class="items-ped">${p.tienda_pedido_items.map(i => { const pr = prodDe(i); const f = pr && pr.fotos && pr.fotos[0]; if (pr) fotosPedidos.set(pr.id, pr); return `<div class="item-ped">
@@ -198,8 +218,13 @@ async function pedidos(){
       </div>`; }).join('')}</div>
       ${p.estado === 'pendiente' ? `<div class="muted" style="font-size:12px;margin-bottom:8px">Se libera el stock el ${fecha(p.vence_en)} si no paga.</div>` : ''}
       <div class="row">${acciones(p.estado).map(([e, t, c]) => `<button class="btn ${c}" data-p="${p.id}" data-e="${e}">${t}</button>`).join('')}</div>
-    </div>`).join('')}`;
+      </div></details>`; }).join('')}`;
   M.querySelectorAll('.chip').forEach(b => b.onclick = () => { filtro = b.dataset.f; pedidos(); });
+  // Se recuerda qué pedidos estaban abiertos, así al marcar uno como pagado no se cierra todo
+  M.querySelectorAll('details.ped').forEach(d => d.ontoggle = () => { const id = +d.dataset.ped; d.open ? abiertos.add(id) : abiertos.delete(id); });
+  const at = $('#abrirTodos'), ct = $('#cerrarTodos');
+  if (at) at.onclick = () => M.querySelectorAll('details.ped').forEach(d => d.open = true);
+  if (ct) ct.onclick = () => M.querySelectorAll('details.ped').forEach(d => d.open = false);
   M.querySelectorAll('[data-verfoto]').forEach(b => b.onclick = () => verFotos(fotosPedidos.get(+b.dataset.verfoto)));
   M.querySelectorAll('[data-e]').forEach(b => b.onclick = async () => {
     if (b.dataset.e === 'cancelado' && !confirm('¿Cancelar el pedido #' + b.dataset.p + '? El stock vuelve a estar disponible.')) return;
