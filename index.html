@@ -370,8 +370,28 @@ let cart = store.get('lilen-carrito', []); // [{variante_id, cant}]
 
 // ---------- paneles ----------
 let abierto = null, foco = null;
-function abrir(id){ if (!abierto) foco = document.activeElement; cerrar(true); abierto = $(id); abierto.classList.add('open'); $('#overlay').classList.add('open'); document.body.style.overflow = 'hidden'; const x = abierto.querySelector('.x'); if (x) x.focus(); }
-function cerrar(silencio){ if (abierto === $('#mProd')) sacarUrlProducto(); if (abierto) abierto.classList.remove('open'); abierto = null; $('#overlay').classList.remove('open'); document.body.style.overflow = ''; if (!silencio && foco) { foco.focus?.(); foco = null; } }
+// Cada panel abierto (prenda, bolsa, cuenta…) suma un paso al historial del navegador:
+// así el botón "atrás" del celular cierra el panel y deja a la clienta en el catálogo, en vez de sacarla de la tienda.
+const enHistorial = () => !!(history.state && history.state.panel);
+function abrir(id){
+  if (!abierto) foco = document.activeElement;
+  cerrarYa(true);
+  abierto = $(id); abierto.classList.add('open'); $('#overlay').classList.add('open'); document.body.style.overflow = 'hidden';
+  // si ya había un panel en el historial (ej. de la bolsa a "Mi cuenta") se reemplaza, así "atrás" vuelve directo al catálogo
+  try { enHistorial() ? history.replaceState({ panel: id }, '') : history.pushState({ panel: id }, ''); } catch {}
+  const x = abierto.querySelector('.x'); if (x) x.focus();
+}
+// Cerrar a mano (✕, tocar afuera, Escape…) es lo mismo que tocar "atrás": así el historial queda prolijo
+function cerrar(silencio){
+  if (!silencio && abierto && enHistorial()) { history.back(); return; }
+  cerrarYa(silencio);
+}
+function cerrarYa(silencio){ if (abierto === $('#mProd')) sacarUrlProducto(); if (abierto) abierto.classList.remove('open'); abierto = null; $('#overlay').classList.remove('open'); document.body.style.overflow = ''; if (!silencio && foco) { foco.focus?.(); foco = null; } }
+window.addEventListener('popstate', () => {
+  document.querySelectorAll('.visor').forEach(v => v.remove()); // fotos a pantalla completa del pedido
+  if (abierto) cerrarYa();
+  else if (enHistorial()) { try { history.replaceState(null, ''); } catch {} } // "adelante" a un panel ya cerrado
+});
 $('#overlay').onclick = () => cerrar();
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => cerrar());
 document.addEventListener('keydown', e => { if (e.key === 'Escape') cerrar(); });
@@ -571,7 +591,7 @@ function verProducto(id){
 const TITULO_BASE = document.title;
 const linkProducto = id => location.origin + '/p/' + id + '/';
 function ponerUrlProducto(p){
-  try { history.replaceState(null, '', '/p/' + p.id + '/'); } catch {}
+  try { history.replaceState(history.state, '', '/p/' + p.id + '/'); } catch {}
   document.title = p.nombre + ' | Lilén Márquez';
   const og = foto(p);
   let ld = document.getElementById('ldProd'); if (!ld){ ld = document.createElement('script'); ld.type = 'application/ld+json'; ld.id = 'ldProd'; document.head.appendChild(ld); }
@@ -582,7 +602,7 @@ function ponerUrlProducto(p){
       availability: st > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock', url: 'https://lilenmarquez.com.ar/p/' + p.id + '/' } });
 }
 function sacarUrlProducto(){
-  if (location.pathname.startsWith('/p/') || new URLSearchParams(location.search).has('p')) { try { history.replaceState(null, '', '/'); } catch {} }
+  if (location.pathname.startsWith('/p/') || new URLSearchParams(location.search).has('p')) { try { history.replaceState(history.state, '', '/'); } catch {} }
   document.title = TITULO_BASE; const ld = document.getElementById('ldProd'); if (ld) ld.remove();
 }
 
@@ -846,7 +866,11 @@ sb.auth.onAuthStateChange((ev, s) => {
 sb.auth.getSession().then(({ data }) => { session = data.session; });
 cargar().then(() => {
   const prodId = Number(new URLSearchParams(location.search).get('p'));
-  if (prodId && productos.some(x => x.id === prodId)) verProducto(prodId);
+  if (prodId){
+    // Llegó por un link compartido: debajo de la prenda queda el catálogo, así "atrás" o la ✕ la dejan en la tienda
+    try { history.replaceState(null, '', '/'); } catch {}
+    if (productos.some(x => x.id === prodId)) verProducto(prodId);
+  }
   const t = new URLSearchParams(location.search).get('pedido');
   if (t) verPedidoToken(t);
 });
