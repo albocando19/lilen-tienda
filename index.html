@@ -472,9 +472,44 @@ function pintarArcos(){
   $('#arcos').innerHTML = con.map(p => `<div class="arco"><img src="${esc(foto(p))}" alt="" loading="eager"></div>`).join('');
 }
 
+// ---------- buscador ----------
+// Busca en nombre, categoría, descripción, colores, talles y demás variables.
+// Sin importar tildes, mayúsculas, plural ni masculino/femenino: "negras" encuentra "Negro", "pantalon" encuentra "Pantalones".
+// Si escribe varias palabras ("jean negro") tienen que estar todas.
+const sinTildes = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const palabras = s => sinTildes(s).split(/[^a-z0-9ñ]+/).filter(Boolean);
+function raiz(w){
+  if (w.length > 5 && w.endsWith('es')) w = w.slice(0, -2);
+  else if (w.length > 3 && w.endsWith('s')) w = w.slice(0, -1);
+  if (w.length > 4 && /[oa]$/.test(w)) w = w.slice(0, -1);
+  return w;
+}
+// Palabras que significan lo mismo (muchos nombres de prendas están en inglés: "Black", "Choco"…)
+const SINONIMOS = [['negr', 'black'], ['blanc', 'white'], ['azul', 'blue'], ['gris', 'grey', 'gray'], ['marron', 'choco', 'brown', 'chocolat'],
+  ['rosa', 'pink'], ['verd', 'green'], ['roj', 'red'], ['beige', 'nude', 'crud'], ['jean', 'denim'], ['remer', 'tshirt', 'camiset']];
+const variantes = w => (SINONIMOS.find(g => g.some(s => w.startsWith(s) || s.startsWith(w) && w.length >= 4)) || [w]).concat(w);
+function indiceBusqueda(p){
+  if (p._busca) return p._busca;
+  const vals = p.vars.flatMap(v => [v.talle, v.color, ...(v.opciones && typeof v.opciones === 'object' ? Object.values(v.opciones) : [])]);
+  return p._busca = { nombre: palabras(p.nombre), resto: palabras([p.categoria, p.descripcion, ...vals].join(' ')) };
+}
+// 0 = no coincide; más alto = más relevante (lo que coincide en el nombre va primero)
+function puntaje(p, buscadas){
+  const ix = indiceBusqueda(p); let pts = 0;
+  for (const w of buscadas){
+    const vs = variantes(w), hay = lista => lista.some(x => vs.some(v => x.startsWith(v)));
+    if (hay(ix.nombre)) pts += 3;
+    else if (hay(ix.resto)) pts += 1;
+    else return 0;
+  }
+  return pts;
+}
 function filtrados(){
-  const t = texto.trim().toLowerCase();
-  return productos.filter(p => (cat === 'Todo' || p.categoria === cat) && (!t || (p.nombre + ' ' + (p.categoria || '')).toLowerCase().includes(t)));
+  const buscadas = palabras(texto).map(raiz);
+  const enCat = productos.filter(p => cat === 'Todo' || p.categoria === cat);
+  if (!buscadas.length) return enCat;
+  return enCat.map((p, i) => ({ p, i, s: puntaje(p, buscadas) })).filter(o => o.s > 0)
+    .sort((a, b) => b.s - a.s || a.i - b.i).map(o => o.p);
 }
 function pintarChips(){
   const pos = c => { const i = ordenCats.indexOf(c); return i < 0 ? 9999 : i; };
@@ -507,7 +542,8 @@ function pintarGrid(){
 }
 $('#btnMas').onclick = () => { mostrados += POR_PAGINA; pintarGrid(); };
 $('#btnBuscar').onclick = () => { $('#buscador').classList.toggle('open'); if ($('#buscador').classList.contains('open')) $('#q').focus(); };
-let hq; $('#q').oninput = e => { clearTimeout(hq); hq = setTimeout(() => { texto = e.target.value; mostrados = POR_PAGINA; pintarGrid(); document.getElementById('catalogo').scrollIntoView({ behavior:'smooth' }); }, 250); };
+// Al buscar se busca en toda la tienda, no solo en la categoría que estaba elegida
+let hq; $('#q').oninput = e => { clearTimeout(hq); hq = setTimeout(() => { texto = e.target.value; mostrados = POR_PAGINA; if (texto.trim() && cat !== 'Todo') { cat = 'Todo'; pintarChips(); } pintarGrid(); document.getElementById('catalogo').scrollIntoView({ behavior:'smooth' }); }, 250); };
 
 // ---------- producto ----------
 // Variables del producto (Talle, Color, Escote…). Los productos viejos se arman con talle y color.
