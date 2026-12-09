@@ -265,31 +265,38 @@ function acciones(e){
 }
 
 // ---------- productos ----------
-let buscaProd = '', soloVisibles = false;
+let buscaProd = '', soloVisibles = false, soloSinDesc = false;
+// Prendas visibles sin descripción: a las clientas les quedan dudas (medidas, tela, calce) y Google tiene menos para mostrar
+const sinDesc = p => !String(p.descripcion || '').trim();
 // Para volver al mismo lugar de la lista después de editar, y marcar el producto editado
 let volverScroll = null, ultimoEditado = null;
 async function productos(){
   const M = $('#main');
   const { data, error } = await sb.from('tienda_productos').select('*, tienda_variantes(*)').order('orden').order('creado', { ascending:false }).limit(5000);
   const t = buscaProd.trim().toLowerCase();
-  const lista = (data || []).filter(p => (!t || (p.nombre + ' ' + (p.categoria || '')).toLowerCase().includes(t)) && (!soloVisibles || p.activo));
+  const lista = (data || []).filter(p => (!t || (p.nombre + ' ' + (p.categoria || '')).toLowerCase().includes(t)) && (!soloVisibles || p.activo)
+    && (!soloSinDesc || (p.activo && sinDesc(p))));
+  const faltanDesc = (data || []).filter(p => p.activo && sinDesc(p)).length;
   M.innerHTML = `<div class="row" style="margin:14px 0"><span class="sp muted">${(data || []).length} productos · ${(data || []).filter(p => p.activo).length} visibles</span>
       <label class="btn sec" style="margin:0;color:var(--ink);font-size:14px">Importar Excel de Empretienda<input type="file" id="impP" accept=".xlsx,.xls" hidden></label>
       <button class="btn" id="nuevo">+ Nuevo producto</button></div>
     <div class="muted" id="impPMsg" style="margin-bottom:8px"></div>
     <div class="row"><input id="qp" placeholder="Buscar producto o categoría" value="${esc(buscaProd)}" style="flex:1;width:auto">
-      <label style="margin:0;display:flex;gap:6px;align-items:center;color:var(--ink)"><input type="checkbox" id="sv" ${soloVisibles ? 'checked' : ''} style="width:auto"> Solo visibles</label></div>
+      <label style="margin:0;display:flex;gap:6px;align-items:center;color:var(--ink)"><input type="checkbox" id="sv" ${soloVisibles ? 'checked' : ''} style="width:auto"> Solo visibles</label>
+      <label style="margin:0;display:flex;gap:6px;align-items:center;color:var(--ink)" title="Prendas visibles en la tienda que todavía no tienen descripción"><input type="checkbox" id="sd" ${soloSinDesc ? 'checked' : ''} style="width:auto"> Sin descripción${faltanDesc ? ` <span class="state">${faltanDesc}</span>` : ' ✓'}</label></div>
+    ${soloSinDesc ? `<p class="muted" style="margin:6px 0 10px">${faltanDesc ? `Faltan <strong>${faltanDesc}</strong>. Tocá <strong>Editar</strong> y contá en la descripción la tela, el calce y las medidas: es lo que más preguntan las clientas. Al guardar, la prenda sale de esta lista.` : '¡Todas las prendas visibles tienen descripción!'}</p>` : ''}
     ${error ? `<div class="card">${esc(em(error))}</div>` : ''}
     <div class="card" style="padding:4px 10px"><table><tr><th></th><th>Producto</th><th>Precio</th><th>Stock</th><th></th></tr>
     ${lista.slice(0, 200).map(p => { const st = p.tienda_variantes.filter(v => v.activo).reduce((s, v) => s + v.stock, 0); return `<tr data-fila="${p.id}">
       <td>${p.fotos[0] ? `<img class="thumb" src="${esc(p.fotos[0])}" alt="">` : '<div class="thumb"></div>'}</td>
-      <td>${esc(p.nombre)}${p.activo ? '' : ' <span class="state cancelado">oculto</span>'}${p.fotos.length ? '' : ' <span class="state">sin foto</span>'}<div class="muted" style="font-size:12px">${esc(p.categoria || '')}</div></td>
+      <td>${esc(p.nombre)}${p.activo ? '' : ' <span class="state cancelado">oculto</span>'}${p.fotos.length ? '' : ' <span class="state">sin foto</span>'}${p.activo && sinDesc(p) ? ' <span class="state">sin descripción</span>' : ''}<div class="muted" style="font-size:12px">${esc(p.categoria || '')}</div></td>
       <td>${plata(p.precio)}</td><td>${st}</td><td><button class="btn sec" data-id="${p.id}">Editar</button></td></tr>`; }).join('')}
     </table>${lista.length > 200 ? '<p class="muted">Mostrando 200. Buscá para filtrar.</p>' : ''}</div>`;
   $('#nuevo').onclick = () => editar(null);
   $('#impP').onchange = e => importarProductos(e.target.files[0]);
   let h; $('#qp').oninput = e => { buscaProd = e.target.value; clearTimeout(h); h = setTimeout(productos, 400); };
   $('#sv').onchange = e => { soloVisibles = e.target.checked; productos(); };
+  $('#sd').onchange = e => { soloSinDesc = e.target.checked; productos(); };
   M.querySelectorAll('[data-id]').forEach(b => b.onclick = () => editar(data.find(p => p.id === +b.dataset.id)));
   if (volverScroll !== null){
     const fila = ultimoEditado ? M.querySelector(`tr[data-fila="${ultimoEditado}"]`) : null;
