@@ -184,8 +184,20 @@ function verFotos(pr){
   document.addEventListener('keydown', esc_);
   document.body.appendChild(d);
 }
+// Le avisa a Meta las compras pagadas que falten (función meta-compra). Va en segundo plano: si falla no frena nada
+// y se reintenta sola la próxima vez que se abre Pedidos o se marca otro pagado.
+let avisandoMeta = false;
+async function avisarMeta(){
+  if (avisandoMeta) return; avisandoMeta = true;
+  try {
+    const { data, error } = await sb.functions.invoke('meta-compra', { body: {} });
+    if (error || (data && !data.ok)) console.warn('Meta (compras):', error || data.error);
+  } catch (e) { console.warn('Meta (compras):', e); }
+  avisandoMeta = false;
+}
 async function pedidos(){
   const M = $('#main');
+  avisarMeta();
   await sb.rpc('tienda_liberar_vencidos');
   const fs = ['pendiente','pagado','enviado','entregado','vencido','cancelado','todos'];
   let q = sb.from('tienda_pedidos').select('*, tienda_pedido_items(*, tienda_variantes(producto_id))').order('creado', { ascending:false }).limit(100);
@@ -237,6 +249,7 @@ async function pedidos(){
       faltan.map(f => `• ${f.faltan} × ${f.nombre}${f.talle && f.talle !== 'Único' ? ' · talle ' + f.talle : ''}${f.color ? ' · ' + f.color : ''}${f.borrado ? ' (el artículo fue borrado)' : ''}`).join('\n') +
       `\n\nFijate si las tienen en el local antes de armar el pedido.`);
     else toast('Pedido #' + b.dataset.p + ': ' + ESTADOS[b.dataset.e]);
+    if (b.dataset.e === 'pagado') avisarMeta();
     pedidos();
   });
 }

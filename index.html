@@ -322,7 +322,7 @@ fbq('track', 'PageView');
   <div class="sheet-body">
     <p>Usamos tus datos (nombre, WhatsApp, email y dirección) solo para gestionar tus pedidos y comunicarnos con vos sobre ellos. No los compartimos con terceros.</p>
     <p>Podés pedirnos ver, corregir o borrar tus datos cuando quieras escribiéndonos por WhatsApp. Ley 25.326 de Protección de Datos Personales.</p>
-    <p>Usamos el píxel de Meta para medir qué productos se ven y cuántas compras llegan desde nuestros anuncios de Instagram y Facebook. Podés bloquearlo desde la configuración de tu navegador o de tu cuenta de Meta.</p>
+    <p>Usamos el píxel de Meta para medir qué productos se ven y cuántas compras llegan desde nuestros anuncios de Instagram y Facebook. Cuando confirmamos el pago de un pedido, le avisamos a Meta la compra junto con tu email, teléfono y localidad cifrados (Meta no puede leerlos, solo usarlos para reconocer si viniste de un anuncio). Podés bloquearlo desde la configuración de tu navegador o de tu cuenta de Meta.</p>
   </div>
 </section>
 
@@ -352,6 +352,14 @@ const store = {
 };
 // Eventos del píxel de Meta: si el script no cargó (bloqueador de anuncios) no rompe nada
 function px(evento, datos){ try { if (window.fbq) fbq('track', evento, datos); } catch {} }
+function cookie(n){ const m = document.cookie.match(new RegExp('(?:^|; )' + n + '=([^;]*)')); return m ? decodeURIComponent(m[1]) : null; }
+// Si el píxel está bloqueado pero la clienta llegó desde un anuncio (?fbclid=…), se arma el fbc igual (se recuerda en la visita)
+function fbcDeUrl(){
+  const id = new URLSearchParams(location.search).get('fbclid');
+  if (id) { try { if (!(sessionStorage.getItem('lilen-fbc') || '').endsWith('.' + id)) sessionStorage.setItem('lilen-fbc', `fb.1.${Date.now()}.${id}`); } catch {} }
+  try { return sessionStorage.getItem('lilen-fbc'); } catch { return null; }
+}
+fbcDeUrl();
 function toast(msg){ const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', 2400); }
 function errMsg(e){ return (e && (e.message || e.error_description)) || 'No se pudo completar. Probá de nuevo en un momento.'; }
 const ESTADOS = { pendiente:'Esperando pago', pagado:'Pago confirmado', enviado:'Enviado', entregado:'Entregado', cancelado:'Cancelado', vencido:'Vencido' };
@@ -682,11 +690,13 @@ async function checkout(){
       p_provincia: entrega === 'envio' ? datos.provincia : null, p_localidad: entrega === 'envio' ? datos.localidad : null
     });
     if (error){ b.disabled = false; b.textContent = 'Confirmar pedido'; cargar(); return mostrarErr(errMsg(error)); }
-    // El pedido queda reservado y se paga por transferencia: lo contamos como compra al confirmarlo
+    // Reservar no es comprar: la compra (Purchase) la avisa el servidor a Meta recién cuando el pedido se marca pagado.
+    // Acá se guarda en el pedido lo que Meta necesita para reconocer a la clienta (cookies del píxel y navegador).
     try {
       const ids = cart.map(i => { const x = varPorId(i.variante_id); return x ? String(x.p.id) : null; }).filter(Boolean);
-      if (window.fbq) fbq('track', 'Purchase', { content_ids: ids, content_type: 'product', num_items: cart.reduce((s, i) => s + i.cant, 0), value: Number(data.total) || totalCarrito(), currency: 'ARS' }, { eventID: 'pedido-' + data.id });
+      if (window.fbq) fbq('trackCustom', 'Reserva', { content_ids: ids, content_type: 'product', num_items: cart.reduce((s, i) => s + i.cant, 0), value: Number(data.total) || totalCarrito(), currency: 'ARS' });
     } catch {}
+    sb.rpc('tienda_pedido_meta', { p_token: data.token, p_fbp: cookie('_fbp'), p_fbc: cookie('_fbc') || fbcDeUrl(), p_ua: navigator.userAgent }).then(() => {}, () => {});
     cart = []; guardarCarrito(); cargar();
     confirmado(data, resumen, datos);
   }
