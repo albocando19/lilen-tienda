@@ -264,6 +264,20 @@ function acciones(e){
   })[e] || [];
 }
 
+// Le avisa a GitHub que rehaga las páginas de productos (/p/ID/, las que se ven al compartir).
+// Se espera unos segundos por si guardan varias seguidas, así sale un solo aviso. Si falla no frena nada:
+// la vuelta automática de GitHub lo pone al día igual.
+let hPaginas;
+function avisarPaginas(){
+  clearTimeout(hPaginas);
+  hPaginas = setTimeout(async () => {
+    try {
+      const { data, error } = await sb.functions.invoke('paginas-productos', { body: {} });
+      if (error || (data && !data.ok)) console.warn('Páginas de productos:', error || data.error);
+    } catch (e) { console.warn('Páginas de productos:', e); }
+  }, 4000);
+}
+
 // ---------- productos ----------
 let buscaProd = '', soloVisibles = false, soloSinDesc = false;
 // Prendas visibles sin descripción: a las clientas les quedan dudas (medidas, tela, calce) y Google tiene menos para mostrar
@@ -369,7 +383,7 @@ async function importarProductos(file){
       const { error } = await sb.from('tienda_variantes').upsert(filasV.slice(i, i + 500), { onConflict:'ext_id' });
       if (error) throw error;
     }
-    toast(`${filasP.length} productos importados`); productos();
+    toast(`${filasP.length} productos importados`); avisarPaginas(); productos();
   } catch (e) { msg.textContent = 'Error: ' + em(e); }
 }
 
@@ -538,7 +552,7 @@ async function editar(p){
   if (p.id) $('#eliminar').onclick = async () => {
     if (!confirm('¿Eliminar "' + p.nombre + '"? Si tiene pedidos, mejor ocultalo en vez de eliminarlo.')) return;
     const { error } = await sb.from('tienda_productos').delete().eq('id', p.id);
-    error ? err(em(error)) : (toast('Eliminado'), productos());
+    error ? err(em(error)) : (toast('Eliminado'), avisarPaginas(), productos());
   };
   $('#guardar').onclick = async () => {
     const fila = {
@@ -567,7 +581,7 @@ async function editar(p){
     const pid = r.data.id;
     const g = await sb.rpc('tienda_guardar_variantes', { p_producto: pid, p_variantes: vsGuardar });
     if (g.error){ $('#guardar').disabled = false; return err(em(g.error)); }
-    ultimoEditado = pid; toast('Guardado'); productos();
+    ultimoEditado = pid; toast('Guardado'); avisarPaginas(); productos();
   };
 }
 
@@ -626,7 +640,7 @@ async function categorias(){
     const n = (cuenta[c.nombre] || { t:0 }).t;
     if (n && !confirm(`Se va a renombrar "${c.nombre}" a "${nuevo}" y se actualizan sus ${n} productos. ¿Seguimos?`)) return;
     const { error } = await sb.rpc('tienda_renombrar_categoria', { p_id: id, p_nombre: nuevo });
-    error ? errC(em(error)) : (toast('Nombre actualizado'), categorias());
+    error ? errC(em(error)) : (toast('Nombre actualizado'), avisarPaginas(), categorias());
   });
   M.querySelectorAll('[data-borra]').forEach(b => b.onclick = async () => {
     const c = lista.find(x => x.id === +b.dataset.borra);
