@@ -1,0 +1,35 @@
+# Rehace las páginas de cada producto (/p/<id>/) y el sitemap con los datos de la tienda.
+# Corre sola cada 30 minutos; también se puede correr a mano desde GitHub → Actions → "Páginas de productos" → Run workflow.
+name: Páginas de productos
+
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: paginas-productos
+  cancel-in-progress: false
+
+jobs:
+  generar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet pillow
+      - run: python scripts/generar_productos.py
+      - name: Guardar cambios
+        run: |
+          git add -A p sitemap.xml
+          if git diff --cached --quiet; then echo "Sin cambios"; exit 0; fi
+          git config user.name "lilen-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Páginas de productos actualizadas"
+          git push

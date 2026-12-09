@@ -96,7 +96,7 @@ fbq('track', 'PageView');
   .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:22px 12px;padding:16px 0 28px}
   @media(min-width:700px){.grid{grid-template-columns:repeat(3,1fr);gap:36px 22px}}
   @media(min-width:1100px){.grid{grid-template-columns:repeat(4,1fr)}}
-  .prod{background:none;border:0;padding:0;text-align:left;cursor:pointer;color:inherit}
+  .prod{display:block;background:none;border:0;padding:0;text-align:left;cursor:pointer;color:inherit;text-decoration:none}
   .ph{aspect-ratio:4/5;background:var(--blush);border-radius:4px;overflow:hidden;position:relative}
   .ph img{width:100%;height:100%;object-fit:cover;transition:transform .5s ease}
   @media(hover:hover){.prod:hover .ph img{transform:scale(1.035)}}
@@ -234,7 +234,7 @@ fbq('track', 'PageView');
 
 <header>
   <div class="wrap bar">
-    <a class="marca" href="./" id="marca">Lilén Márquez</a>
+    <a class="marca" href="/" id="marca">Lilén Márquez</a>
     <button class="ico" id="btnBuscar" aria-label="Buscar"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
     <button class="ico" id="btnCuenta" aria-label="Mi cuenta"><svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 20.5c1.2-3.8 4-5.5 7.5-5.5s6.3 1.7 7.5 5.5"/></svg></button>
     <button class="ico" id="btnCarrito" aria-label="Bolsa de compras"><svg viewBox="0 0 24 24"><path d="M5 8h14l-1.2 12.5H6.2z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg><span class="cuenta-n" id="cartCount"></span></button>
@@ -472,14 +472,18 @@ function pintarGrid(){
   $('#grid').innerHTML = lista.slice(0, mostrados).map(p => {
     const st = stockTotal(p);
     const tag = st === 0 ? '<span class="tag">Sin stock</span>' : st <= 2 ? '<span class="tag ult">Últimas unidades</span>' : (p.precio_anterior > p.precio ? '<span class="tag">Oferta</span>' : '');
-    return `<button class="prod ${st ? '' : 'agotado'}" data-id="${p.id}">
+    // Es un link de verdad (para Google y para abrir en otra pestaña); al tocarlo se abre el producto acá mismo
+    return `<a class="prod ${st ? '' : 'agotado'}" data-id="${p.id}" href="/p/${p.id}/">
       <div class="ph">${foto(p) ? `<img src="${esc(foto(p))}" alt="${esc(p.nombre)}" loading="lazy">` : '<span class="sin">Lilén</span>'}${tag}</div>
       <h3>${esc(p.nombre)}</h3>
       <div class="precio">${precioHTML(p)}</div>
-    </button>`;
+    </a>`;
   }).join('');
   $('#mas').hidden = lista.length <= mostrados;
-  $('#grid').querySelectorAll('.prod').forEach(b => b.onclick = () => verProducto(+b.dataset.id));
+  $('#grid').querySelectorAll('.prod').forEach(b => b.onclick = e => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1) return; // abrir en otra pestaña: que lo haga el navegador
+    e.preventDefault(); verProducto(+b.dataset.id);
+  });
 }
 $('#btnMas').onclick = () => { mostrados += POR_PAGINA; pintarGrid(); };
 $('#btnBuscar').onclick = () => { $('#buscador').classList.toggle('open'); if ($('#buscador').classList.contains('open')) $('#q').focus(); };
@@ -530,7 +534,8 @@ function verProducto(id){
           <p class="lbl">${esc(a.nombre)}${elegido[i] !== null ? `: <strong style="color:var(--ink)">${esc(elegido[i])}</strong>` : ''}</p>
           <div class="talles">${a.valores.map(val => `<button class="talle" aria-pressed="${elegido[i] === val}" data-i="${i}" data-val="${esc(val)}" ${disponible(i, val) ? '' : 'disabled'}>${esc(val)}</button>`).join('')}</div>`).join('')}
         ${conStock.length ? `<p class="hint ${v && v.stock <= 2 ? 'ult' : ''}" style="margin:10px 0 0">${v ? (v.stock <= 2 ? `Quedan ${v.stock}.` : 'Hay stock.') : falta.length ? `Elegí ${falta.length > 1 ? falta.slice(0, -1).join(', ') + ' y ' + falta[falta.length - 1] : falta[0]} para sumarlo a la bolsa.` : 'No hay stock de esa combinación. Probá con otra.'}</p>` : ''}
-        <div style="margin:18px 0"><button class="btn" id="add" ${v ? '' : 'disabled'}>Sumar a la bolsa</button></div>
+        <div style="margin:18px 0"><button class="btn" id="add" ${v ? '' : 'disabled'}>Sumar a la bolsa</button>
+          <div style="text-align:center;margin-top:10px"><button class="link" id="compartir">Compartir esta prenda</button></div></div>
         ${p.descripcion ? `<p class="desc">${esc(p.descripcion)}</p>` : ''}
       </div></div>`;
     $('#prodBody').querySelectorAll('.talle').forEach(b => b.onclick = () => {
@@ -548,6 +553,12 @@ function verProducto(id){
         cerrar(); toast('Sumado a la bolsa');
       }
     };
+    // En el celu abre WhatsApp, Instagram, etc.; en la compu copia el link
+    $('#compartir').onclick = async () => {
+      const url = linkProducto(p.id);
+      if (navigator.share) { try { await navigator.share({ title: p.nombre + ' | Lilén Márquez', url }); } catch {} return; }
+      try { await navigator.clipboard.writeText(url); toast('Link copiado'); } catch { toast(url); }
+    };
     const gal = $('#gal'), dots = document.querySelectorAll('.dots i');
     if (dots.length){ const marcar = () => { const i = Math.round(gal.scrollLeft / gal.clientWidth); dots.forEach((d, k) => d.style.background = k === i ? 'var(--peony)' : ''); }; gal.onscroll = marcar; marcar(); }
   };
@@ -555,10 +566,12 @@ function verProducto(id){
   ponerUrlProducto(p);
   px('ViewContent', { content_ids: [String(p.id)], content_name: p.nombre, content_category: p.categoria || undefined, content_type: 'product', value: Number(p.precio), currency: 'ARS' });
 }
-// Cada producto tiene su propio link (?p=ID): sirve para compartir en Instagram y para que Google lo indexe
+// Cada producto tiene su propio link (/p/ID/): esa página la genera GitHub con la foto, nombre y precio,
+// así al compartirlo por WhatsApp o Instagram se ve la prenda. Los links viejos (?p=ID) siguen andando.
 const TITULO_BASE = document.title;
+const linkProducto = id => location.origin + '/p/' + id + '/';
 function ponerUrlProducto(p){
-  try { history.replaceState(null, '', '?p=' + p.id); } catch {}
+  try { history.replaceState(null, '', '/p/' + p.id + '/'); } catch {}
   document.title = p.nombre + ' | Lilén Márquez';
   const og = foto(p);
   let ld = document.getElementById('ldProd'); if (!ld){ ld = document.createElement('script'); ld.type = 'application/ld+json'; ld.id = 'ldProd'; document.head.appendChild(ld); }
@@ -566,10 +579,10 @@ function ponerUrlProducto(p){
   ld.textContent = JSON.stringify({ '@context':'https://schema.org', '@type':'Product', name: p.nombre, image: p.fotos || [], description: p.descripcion || p.nombre,
     category: p.categoria || undefined, brand: { '@type':'Brand', name:'Lilén Márquez' },
     offers: { '@type':'Offer', priceCurrency:'ARS', price: Math.min(...(p.vars.length ? p.vars.map(v => pv(p, v)) : [Number(p.precio)])),
-      availability: st > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock', url: 'https://lilenmarquez.com.ar/?p=' + p.id } });
+      availability: st > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock', url: 'https://lilenmarquez.com.ar/p/' + p.id + '/' } });
 }
 function sacarUrlProducto(){
-  if (new URLSearchParams(location.search).has('p')) { try { history.replaceState(null, '', location.pathname); } catch {} }
+  if (location.pathname.startsWith('/p/') || new URLSearchParams(location.search).has('p')) { try { history.replaceState(null, '', '/'); } catch {} }
   document.title = TITULO_BASE; const ld = document.getElementById('ldProd'); if (ld) ld.remove();
 }
 

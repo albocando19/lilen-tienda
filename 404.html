@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Lilén Márquez</title>
+<script>
+// Link de un producto que todavía no tiene su página (recién cargado) o que ya no está: va a la tienda igual
+var m = location.pathname.match(/^\/p\/(\d+)/);
+location.replace(m ? '/?p=' + m[1] : '/');
+</script>
+</head>
+<body style="font-family:system-ui,sans-serif;text-align:center;padding:40px">
+<p><a href="/">Ir a la tienda de Lilén Márquez</a></p>
+</body>
+</html>
