@@ -1,11 +1,16 @@
 # Rehace las páginas de cada producto (/p/<id>/) y el sitemap con los datos de la tienda.
-# Corre sola cada 30 minutos; también se puede correr a mano desde GitHub → Actions → "Páginas de productos" → Run workflow.
+# La lanza el panel al guardar productos (función paginas-productos), y también cuando cambia la tienda (index.html),
+# porque cada página de prenda es una copia de la tienda. La vuelta cada 30 minutos queda de respaldo.
+# También se puede correr a mano desde GitHub → Actions → "Páginas de productos" → Run workflow.
 name: Páginas de productos
 
 on:
   schedule:
     - cron: "7,37 * * * *"
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["index.html", "scripts/generar_productos.py"]
 
 permissions:
   contents: write

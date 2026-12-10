@@ -624,7 +624,7 @@ function verProducto(id){
 }
 // Cada producto tiene su propio link (/p/ID/): esa página la genera GitHub con la foto, nombre y precio,
 // así al compartirlo por WhatsApp o Instagram se ve la prenda. Los links viejos (?p=ID) siguen andando.
-const TITULO_BASE = document.title;
+const TITULO_BASE = 'Lilén Márquez Indumentaria | Tienda online oficial'; // fijo: en /p/ID/ el título de la página es el de la prenda
 const linkProducto = id => location.origin + '/p/' + id + '/';
 function ponerUrlProducto(p){
   try { history.replaceState(history.state, '', '/p/' + p.id + '/'); } catch {}
@@ -813,7 +813,7 @@ async function verPedidoToken(token){
       <div class="ped-txt"><div><strong>${i.cant} ×</strong> ${esc(i.nombre)}</div>
         <div class="hint">${esc([i.talle && i.talle !== 'Único' ? 'Talle ' + i.talle : '', i.color].filter(Boolean).join(' · '))}</div>
         <div>${plata(i.precio * i.cant)}</div>
-        ${i.producto_id && i.visible ? `<a class="ped-link" href="?p=${i.producto_id}" target="_blank" rel="noopener">Ver en la tienda ↗</a>` : ''}</div>
+        ${i.producto_id && i.visible ? `<a class="ped-link" href="/p/${i.producto_id}/" target="_blank" rel="noopener">Ver en la tienda ↗</a>` : ''}</div>
     </div>`; }).join('')}</div>
     ${data.envio ? `<div class="fila hint"><span>Envío</span><span>${plata(data.envio)}</span></div>` : ''}
     ${data.estado === 'pendiente' ? `<p class="hint" style="margin-top:12px">Te lo guardamos hasta el ${esc(new Date(data.vence_en).toLocaleString('es-AR'))}.</p>${datosPago(data.total)}`
@@ -901,7 +901,8 @@ sb.auth.onAuthStateChange((ev, s) => {
 });
 sb.auth.getSession().then(({ data }) => { session = data.session; });
 cargar().then(() => {
-  const prodId = Number(new URLSearchParams(location.search).get('p'));
+  // /p/ID/ es esta misma tienda con la prenda indicada (la arma scripts/generar_productos.py); ?p=ID son los links viejos
+  const prodId = Number(window.PRODUCTO_INICIAL) || Number(new URLSearchParams(location.search).get('p'));
   if (prodId){
     // Llegó por un link compartido: debajo de la prenda queda el catálogo, así "atrás" o la ✕ la dejan en la tienda
     try { history.replaceState(null, '', '/'); } catch {}

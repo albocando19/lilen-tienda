@@ -1,8 +1,9 @@
 """Genera una página por producto en /p/<id>/ para que al compartir el link (WhatsApp, Instagram, Facebook)
 se vea la foto, el nombre y el precio, y para que Google encuentre cada producto. También rehace sitemap.xml.
 
-La página tiene la información a la vista (para WhatsApp, Meta y Google) y a las personas las lleva
-enseguida a la tienda con el producto abierto (/?p=<id>).
+Cada página es la tienda misma (una copia de index.html) con el título, los datos para compartir y para Google
+de esa prenda, y la prenda abierta. No redirige a ningún lado: así Google la toma como una página propia.
+Por eso hay que volver a correrlo cuando cambia index.html (el workflow lo hace solo).
 
 Lo corre solo GitHub (.github/workflows/productos.yml) cada media hora. Para probarlo a mano:
     python scripts/generar_productos.py
@@ -119,51 +120,49 @@ def pagina(p, foto, tam):
                   f'<meta property="og:image:width" content="{tam[0]}">\n<meta property="og:image:height" content="{tam[1]}">\n'
                   f'<meta property="og:image:alt" content="{e(p["nombre"])}">\n'
                   f'<meta name="twitter:image" content="{SITIO}/p/{pid}/foto.jpg">\n')
-    return f"""<!doctype html>
-<html lang="es">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{e(titulo)}</title>
-<meta name="description" content="{e(descripcion)}">
-<link rel="canonical" href="{url}">
-<meta property="og:type" content="product">
-<meta property="og:site_name" content="Lilén Márquez Indumentaria">
-<meta property="og:locale" content="es_AR">
-<meta property="og:title" content="{e(p['nombre'])} · {e(precio)}">
-<meta property="og:description" content="{e(descripcion)}">
-<meta property="og:url" content="{url}">
-{og_img}<meta property="product:price:amount" content="{round(minimo)}">
-<meta property="product:price:currency" content="ARS">
-<meta property="product:availability" content="{'in stock' if hay else 'out of stock'}">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#FFF8F9">
-<script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>
-<script>location.replace({json.dumps(tienda)});</script>
-<style>
-body{{margin:0;background:#FFF8F9;color:#2A1621;font:16px/1.5 system-ui,sans-serif}}
-main{{max-width:480px;margin:0 auto;padding:24px 16px;text-align:center}}
-img{{width:100%;border-radius:6px;background:#F7DCE3}}
-h1{{font:italic 400 30px/1.1 Georgia,serif;margin:18px 0 6px}}
-.precio{{font-size:20px;font-weight:600}}
-.hint{{color:#7C6470}}
-a.btn{{display:inline-block;margin-top:18px;background:#B0275F;color:#fff;text-decoration:none;padding:14px 28px;border-radius:26px}}
-</style>
-</head>
-<body>
-<main>
-{f'<img src="foto.jpg" alt="{e(p["nombre"])}" width="{tam[0]}" height="{tam[1]}">' if foto else ''}
-<p class="hint">{e(p.get('categoria') or 'Lilén Márquez')}</p>
-<h1>{e(p['nombre'])}</h1>
-<p class="precio">{e(precio)}</p>
-{f'<p class="hint">Talles: {e(", ".join(talles))}</p>' if talles else ''}{f'<p class="hint">Colores: {e(", ".join(colores))}</p>' if colores else ''}
-{f'<p>{e(desc_extra)}</p>' if desc_extra else ''}
-<a class="btn" href="{e(tienda)}">Ver talles y comprar</a>
-<p class="hint"><a href="/">Lilén Márquez Indumentaria</a> · Envíos a todo el país</p>
-</main>
-</body>
-</html>
-"""
+    ld_json = json.dumps(ld, ensure_ascii=False).replace("</", "<\\/")  # que una descripción no pueda cerrar el <script>
+    cabeza = (f'<title>{e(titulo)}</title>\n'
+              f'<meta name="description" content="{e(descripcion)}">\n'
+              f'<link rel="canonical" href="{url}">\n'
+              f'<meta property="og:type" content="product">\n'
+              f'<meta property="og:site_name" content="Lilén Márquez Indumentaria">\n'
+              f'<meta property="og:title" content="{e(p["nombre"])} · {e(precio)}">\n'
+              f'<meta property="og:description" content="{e(descripcion)}">\n'
+              f'<meta property="og:url" content="{url}">\n'
+              f'<meta property="og:locale" content="es_AR">\n'
+              f'{og_img}<meta property="product:price:amount" content="{round(minimo)}">\n'
+              f'<meta property="product:price:currency" content="ARS">\n'
+              f'<meta property="product:availability" content="{"in stock" if hay else "out of stock"}">\n'
+              f'<meta name="twitter:card" content="summary_large_image">\n'
+              f'<script type="application/ld+json" id="ldProd">{ld_json}</script>\n'
+              f'<script>window.PRODUCTO_INICIAL = {pid};</script>')
+    # Lo que se ve antes de que cargue la tienda (y lo que leen los buscadores que no ejecutan JavaScript)
+    tarjeta = (f'<div class="grid" id="grid"><a class="prod" href="{e(tienda)}">'
+               + (f'<div class="ph"><img src="foto.jpg" alt="{e(p["nombre"])}" width="{tam[0]}" height="{tam[1]}"></div>' if foto else '')
+               + f'<h3>{e(p["nombre"])}</h3><div class="precio">{e(precio)}</div>'
+               + (f'<p class="hint">Talles: {e(", ".join(talles))}</p>' if talles else '')
+               + (f'<p class="hint">Colores: {e(", ".join(colores))}</p>' if colores else '')
+               + (f'<p class="desc">{e(desc_extra)}</p>' if desc_extra else '')
+               + '</a></div>')
+    return armar_desde_tienda(cabeza, tarjeta)
+
+
+# La página de cada prenda es la tienda misma (index.html) con su propio título, datos para compartir y para Google,
+# y la prenda abierta: así no hay redirección y Google ve una página por prenda con su dirección.
+_PLANTILLA = None
+_HEAD_TIENDA = re.compile(r"<title>.*?</title>.*?<meta property=\"og:locale\" content=\"es_AR\">\n", re.S)
+_GRILLA = '<div class="grid" id="grid"><div class="vacio">Cargando productos…</div></div>'
+
+
+def armar_desde_tienda(cabeza, tarjeta):
+    global _PLANTILLA
+    if _PLANTILLA is None:
+        with open(os.path.join(RAIZ, "index.html"), encoding="utf-8") as f:
+            _PLANTILLA = f.read()
+        if len(_HEAD_TIENDA.findall(_PLANTILLA)) != 1 or _PLANTILLA.count(_GRILLA) != 1:
+            sys.exit("index.html cambió y no encuentro dónde poner los datos de la prenda: revisar generar_productos.py")
+    pagina = _HEAD_TIENDA.sub(lambda m: cabeza + "\n", _PLANTILLA, count=1)
+    return pagina.replace(_GRILLA, tarjeta, 1)
 
 
 def main():
