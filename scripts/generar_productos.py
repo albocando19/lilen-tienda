@@ -84,6 +84,30 @@ def resumen(p):
     return minimo, varia, talles, colores, bool(con)
 
 
+def envio_y_devolucion(costo_envio):
+    """Datos que Google pide en cada producto (envío y política de devolución) para mostrarlo en Shopping."""
+    dias = lambda a, b: {"@type": "QuantitativeValue", "minValue": a, "maxValue": b, "unitCode": "DAY"}
+    envio = {
+        "@type": "OfferShippingDetails",
+        "shippingRate": {"@type": "MonetaryAmount", "value": round(float(costo_envio)), "currency": "ARS"},
+        "shippingDestination": {"@type": "DefinedRegion", "addressCountry": "AR"},
+        "deliveryTime": {"@type": "ShippingDeliveryTime",
+                         "handlingTime": dias(4, 7),   # "Armamos tu pedido en 4 a 7 días hábiles"
+                         "transitTime": dias(2, 7)},   # Correo Argentino a sucursal
+    }
+    # Botón de arrepentimiento (Ley 24.240): 10 días, por correo y sin costo para la clienta
+    devolucion = {
+        "@type": "MerchantReturnPolicy", "applicableCountry": "AR",
+        "returnPolicyCategory": "https://schema.org/MerchantReturnFiniteReturnWindow", "merchantReturnDays": 10,
+        "returnMethod": "https://schema.org/ReturnByMail", "returnFees": "https://schema.org/FreeReturn",
+        "merchantReturnLink": f"{SITIO}/#arrepentimiento",
+    }
+    return envio, devolucion
+
+
+ENVIO = DEVOLUCION = None
+
+
 def pagina(p, foto, tam):
     pid = p["id"]
     minimo, varia, talles, colores, hay = resumen(p)
@@ -109,7 +133,8 @@ def pagina(p, foto, tam):
         "description": desc_extra or p["nombre"], "brand": {"@type": "Brand", "name": "Lilén Márquez"},
         "offers": {"@type": "Offer", "priceCurrency": "ARS", "price": round(minimo), "url": url,
                    "availability": "https://schema.org/InStock" if hay else "https://schema.org/OutOfStock",
-                   "seller": {"@type": "Organization", "name": "Lilén Márquez Indumentaria"}},
+                   "seller": {"@type": "Organization", "name": "Lilén Márquez Indumentaria"},
+                   "shippingDetails": ENVIO, "hasMerchantReturnPolicy": DEVOLUCION},
     }
     if p.get("categoria"):
         ld["category"] = p["categoria"]
@@ -166,6 +191,9 @@ def armar_desde_tienda(cabeza, tarjeta):
 
 
 def main():
+    global ENVIO, DEVOLUCION
+    config = api("tienda_config?select=costo_envio&limit=1")
+    ENVIO, DEVOLUCION = envio_y_devolucion((config[0].get("costo_envio") if config else None) or 15000)
     productos = api("tienda_productos?select=id,nombre,descripcion,categoria,precio,fotos,"
                     "tienda_variantes(talle,color,stock,precio,activo)&activo=eq.true&order=id")
     if not productos:

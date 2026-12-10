@@ -910,6 +910,7 @@ cargar().then(() => {
   }
   const t = new URLSearchParams(location.search).get('pedido');
   if (t) verPedidoToken(t);
+  else if (location.hash === '#arrepentimiento') $('#btnArrep').click();   // link de la política de devolución (Google)
 });
 </script>
 </body>
