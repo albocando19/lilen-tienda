@@ -12,12 +12,12 @@ fbq('track', 'PageView');
 </script>
 <noscript><img height="1" width="1" style="display:none" alt="" src="https://www.facebook.com/tr?id=1520374060003633&ev=PageView&noscript=1"></noscript>
 <title>Short Tiro Bajo Print | Lilén Márquez</title>
-<meta name="description" content="$14.500 · Talles 36, 38, 40, 44, 46. Envíos a todo el país.">
+<meta name="description" content="$14.500 · Talles 36, 38, 40, 44. Envíos a todo el país.">
 <link rel="canonical" href="https://lilenmarquez.com.ar/p/18/">
 <meta property="og:type" content="product">
 <meta property="og:site_name" content="Lilén Márquez Indumentaria">
 <meta property="og:title" content="Short Tiro Bajo Print · $14.500">
-<meta property="og:description" content="$14.500 · Talles 36, 38, 40, 44, 46. Envíos a todo el país.">
+<meta property="og:description" content="$14.500 · Talles 36, 38, 40, 44. Envíos a todo el país.">
 <meta property="og:url" content="https://lilenmarquez.com.ar/p/18/">
 <meta property="og:locale" content="es_AR">
 <meta property="og:image" content="https://lilenmarquez.com.ar/p/18/foto.jpg">
@@ -206,6 +206,8 @@ fbq('track', 'PageView');
   .seg button[aria-pressed="true"]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
   .caja{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px;margin:12px 0}
   .copiar{border:1px solid var(--line);background:var(--paper);border-radius:14px;padding:4px 12px;cursor:pointer;font-size:14px}
+  .sugMail{display:none;font-size:.9rem;color:var(--warn);margin:6px 0 0}
+  .sugMail .link{color:var(--ink);font-weight:600}
   .err{background:#FBE7E7;color:var(--warn);border-radius:8px;padding:10px 12px;margin:12px 0;display:none}
   .estado{display:inline-block;border-radius:12px;padding:1px 10px;font-size:13px;background:var(--blush)}
   .estado.pagado,.estado.enviado,.estado.entregado{background:#E2EDE4;color:var(--leaf)}
@@ -269,7 +271,7 @@ fbq('track', 'PageView');
   <div class="filtros" id="catalogo"><div class="wrap"><div class="chips" id="chips" role="group" aria-label="Categorías"></div></div></div>
   <div class="wrap">
     <p class="resultado" id="resultado"></p>
-    <div class="grid" id="grid"><a class="prod" href="/?p=18"><div class="ph"><img src="foto.jpg" alt="Short Tiro Bajo Print" width="600" height="800"></div><h3>Short Tiro Bajo Print</h3><div class="precio">$14.500</div><p class="hint">Talles: 36, 38, 40, 44, 46</p></a></div>
+    <div class="grid" id="grid"><a class="prod" href="/?p=18"><div class="ph"><img src="foto.jpg" alt="Short Tiro Bajo Print" width="600" height="800"></div><h3>Short Tiro Bajo Print</h3><div class="precio">$14.500</div><p class="hint">Talles: 36, 38, 40, 44</p></a></div>
     <div class="mas" id="mas" hidden><button class="btn-sec" id="btnMas">Ver más productos</button></div>
   </div>
 
@@ -374,6 +376,50 @@ function fbcDeUrl(){
 fbcDeUrl();
 function toast(msg){ const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', 2400); }
 function errMsg(e){ return (e && (e.message || e.error_description)) || 'No se pudo completar. Probá de nuevo en un momento.'; }
+
+// ---------- mails mal escritos ----------
+// Si el dominio se parece mucho a uno conocido (gmial.com, gmail.con, hotmal.com…), devuelve el mail corregido.
+const DOMINIOS = ['gmail.com','hotmail.com','hotmail.com.ar','outlook.com','outlook.com.ar','live.com','live.com.ar',
+  'yahoo.com','yahoo.com.ar','icloud.com','me.com','msn.com','fibertel.com.ar','speedy.com.ar','arnet.com.ar'];
+function distancia(a, b){
+  const d = Array.from({length: a.length + 1}, (_, i) => [i]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++){
+    d[i][j] = Math.min(d[i-1][j] + 1, d[i][j-1] + 1, d[i-1][j-1] + (a[i-1] === b[j-1] ? 0 : 1));
+    if (i > 1 && j > 1 && a[i-1] === b[j-2] && a[i-2] === b[j-1]) d[i][j] = Math.min(d[i][j], d[i-2][j-2] + 1);
+  }
+  return d[a.length][b.length];
+}
+function sugerirMail(email){
+  const m = /^([^@\s]+)@([^@\s]+)$/.exec((email || '').trim().toLowerCase());
+  if (!m) return null;
+  let dom = m[2].replace(/,/g, '.').replace(/\.+$/, '');
+  if (DOMINIOS.includes(dom)) return dom === m[2] ? null : m[1] + '@' + dom;
+  const fijos = { 'gmail':'gmail.com', 'gmai':'gmail.com', 'gmial':'gmail.com', 'gmail.com.ar':'gmail.com', 'icloud.com.ar':'icloud.com', 'outlook.es':'outlook.es' };
+  if (fijos[dom]) return fijos[dom] === m[2] ? null : m[1] + '@' + fijos[dom];
+  let mejor = null, dmin = 99;
+  for (const k of DOMINIOS){
+    const dd = distancia(dom, k);
+    if (dd < dmin || (dd === dmin && k.length < mejor.length)){ dmin = dd; mejor = k; }
+  }
+  return dmin <= (dom.length >= 9 ? 2 : 1) ? m[1] + '@' + mejor : null;
+}
+// Debajo del campo muestra "¿Quisiste decir …?" con un toque para corregirlo. Devuelve true si mostró sugerencia.
+function avisoMail(input){
+  let a = input.nextElementSibling;
+  if (!a || !a.classList.contains('sugMail')){ a = document.createElement('div'); a.className = 'sugMail'; a.setAttribute('role', 'status'); input.after(a); }
+  const sug = sugerirMail(input.value);
+  if (!sug){ a.textContent = ''; a.style.display = 'none'; return false; }
+  a.innerHTML = `¿Quisiste decir <button type="button" class="link">${esc(sug)}</button>?`;
+  a.style.display = 'block';
+  a.querySelector('button').onclick = () => { input.value = sug; avisoMail(input); input.focus(); };
+  return true;
+}
+function vigilarMail(input){
+  if (!input) return;
+  input.addEventListener('blur', () => avisoMail(input));
+  input.addEventListener('input', () => { const a = input.nextElementSibling; if (a && a.classList.contains('sugMail') && a.style.display === 'block') avisoMail(input); });
+}
 const ESTADOS = { pendiente:'Esperando pago', pagado:'Pago confirmado', enviado:'Enviado', entregado:'Entregado', cancelado:'Cancelado', vencido:'Vencido' };
 const POR_PAGINA = 24;
 
@@ -749,6 +795,7 @@ async function checkout(){
   $('#cartBody').querySelectorAll('.seg button').forEach(b => b.onclick = () => { entrega = b.dataset.e; pintarSeg(); });
   pintarSeg();
   const lg = $('#ckLogin'); if (lg) lg.onclick = verCuenta;
+  if (!session) vigilarMail($('#fMail'));
 
   async function confirmar(){
     const datos = { nombre: $('#fNom').value.trim(), whatsapp: $('#fWa').value.trim(), email: $('#fMail').value.trim(), provincia: $('#fProv').value, localidad: $('#fLoc').value.trim(), entrega };
@@ -857,27 +904,37 @@ async function verCuenta(){
     const pintar = () => {
       B.innerHTML = `<p class="hint" style="margin-top:0">Con tu cuenta ves tus pedidos y no cargás tus datos cada vez. No hace falta para comprar.</p>
         <label class="f" for="aMail">Email</label><input class="f" id="aMail" type="email" autocomplete="email">
+        ${modo === 'alta' ? '<label class="f" for="aMail2">Repetí tu email</label><input class="f" id="aMail2" type="email" autocomplete="off">' : ''}
         <label class="f" for="aPass">Contraseña</label><input class="f" id="aPass" type="password" autocomplete="${modo === 'login' ? 'current-password' : 'new-password'}">
         <div class="err" id="aErr" role="alert"></div>
         <div style="margin-top:18px"><button class="btn" id="aGo">${modo === 'login' ? 'Ingresar' : 'Crear cuenta'}</button></div>
         <p style="text-align:center"><button class="link" id="aSw">${modo === 'login' ? 'Crear una cuenta nueva' : 'Ya tengo cuenta'}</button></p>
         ${modo === 'login' ? '<p style="text-align:center"><button class="link" id="aOlv">Me olvidé la contraseña</button></p>' : ''}`;
-      $('#aSw').onclick = () => { modo = modo === 'login' ? 'alta' : 'login'; pintar(); };
+      $('#aSw').onclick = () => { const v = $('#aMail').value; modo = modo === 'login' ? 'alta' : 'login'; pintar(); $('#aMail').value = v; };
+      vigilarMail($('#aMail'));
+      const m2 = $('#aMail2'); if (m2) m2.onpaste = e => e.preventDefault();
       const err = m => { const e = $('#aErr'); e.textContent = m; e.style.display = 'block'; };
       const olv = $('#aOlv'); if (olv) olv.onclick = async () => {
         const email = $('#aMail').value.trim(); if (!email) return err('Escribí tu email arriba y volvé a tocar "Me olvidé la contraseña".');
+        if (avisoMail($('#aMail'))) return err('Revisá tu email: puede que esté mal escrito. Tocá la sugerencia o corregilo.');
         const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
         error ? err(errMsg(error)) : toast('Te mandamos un mail para cambiarla');
       };
       $('#aGo').onclick = async () => {
         const email = $('#aMail').value.trim(), password = $('#aPass').value;
         if (!email || password.length < 6) return err('Escribí tu email y una contraseña de al menos 6 caracteres.');
+        if (modo === 'alta'){
+          if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return err('Revisá el email: parece incompleto.');
+          const g = $('#aGo');
+          if (avisoMail($('#aMail')) && g.dataset.ok !== email){ g.dataset.ok = email; return err('Revisá tu email: puede que esté mal escrito. Tocá la sugerencia, o volvé a tocar "Crear cuenta" si está bien.'); }
+          if (email.toLowerCase() !== $('#aMail2').value.trim().toLowerCase()) return err('Los dos emails no coinciden. Revisalos.');
+        }
         const b = $('#aGo'); b.disabled = true;
         const r = modo === 'login' ? await sb.auth.signInWithPassword({ email, password })
                                    : await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname } });
         b.disabled = false;
         if (r.error) return err(errMsg(r.error));
-        if (modo === 'alta' && !r.data.session){ B.innerHTML = '<p>Te mandamos un mail para confirmar tu cuenta. Abrilo y después ingresá acá.</p>'; return; }
+        if (modo === 'alta' && !r.data.session){ B.innerHTML = `<p>Te mandamos un mail a <strong>${esc(email)}</strong> para confirmar tu cuenta. Abrilo y después ingresá acá.</p><p class="hint">¿No te llegó en unos minutos? Mirá en Spam o Promociones.</p>`; return; }
         verCuenta();
       };
     };
