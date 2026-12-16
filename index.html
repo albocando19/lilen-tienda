@@ -215,6 +215,13 @@ fbq('track', 'PageView');
   .f.mal{border-color:var(--warn);box-shadow:0 0 0 1px var(--warn)}
   select.f{width:100%;border:1px solid var(--line);border-radius:8px;background:var(--card);padding:12px}
   /* Link del pedido: prendas con foto */
+  .armado{background:#FBE9EE;border:2px solid var(--peony);border-radius:10px;padding:14px 16px;margin:12px 0;color:var(--ink)}
+  .armado strong.fechas{display:block;font:italic 500 21px/1.25 var(--display);color:var(--peony);margin:4px 0 6px}
+  .armado p{margin:0;font-size:14px}
+  .acepto{display:flex;gap:10px;align-items:flex-start;margin:16px 0 4px;padding:12px 14px;border:2px solid var(--peony);border-radius:10px;background:#FBE9EE;cursor:pointer;font-size:15px;line-height:1.4}
+  .acepto input{width:22px;height:22px;flex:none;margin:0;accent-color:var(--peony)}
+  .acepto.mal{animation:sacude .3s;border-color:var(--warn)}
+  @keyframes sacude{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
   .n-prendas{display:inline-block;margin-left:6px;background:var(--peony);color:#fff;border-radius:999px;padding:1px 10px;font-size:13px;font-weight:600}
   .ped-items{display:flex;flex-direction:column;gap:12px;margin:14px 0}
   .ped-item{display:flex;gap:12px;align-items:flex-start}
@@ -270,7 +277,7 @@ fbq('track', 'PageView');
         <li><strong>Armá tu pedido</strong><span id="pasoMin">Elegí talle y sumalo a la bolsa.</span></li>
         <li><strong>Transferí</strong><span>Al confirmar te mostramos el alias y el total. Te guardamos las prendas mientras tanto.</span></li>
         <li><strong>Mandá el comprobante</strong><span>Por WhatsApp, con el botón que aparece al final. El mensaje ya va armado.</span></li>
-        <li><strong>Lo armamos</strong><span>Solo armamos pedidos abonados. Te confirmamos por WhatsApp cuando sale.</span></li>
+        <li><strong>Lo armamos en 4 a 7 días hábiles</strong><span>Solo armamos pedidos abonados. Después lo despachamos y te avisamos por WhatsApp.</span></li>
       </ol>
     </div>
   </section>
@@ -763,6 +770,8 @@ async function checkout(){
       <label class="f" for="fLoc">Localidad</label><input class="f" id="fLoc" autocomplete="address-level2" placeholder="Ej: San Miguel" value="${esc(pre.localidad)}">
     </div>
     <label class="f" for="fNotas">Notas (opcional)</label><textarea class="f" id="fNotas"></textarea>
+    <label class="acepto" id="lAcepto"><input type="checkbox" id="fAcepto">
+      <span>Entiendo que mi pedido se arma en <strong>${ARMADO_MIN} a ${ARMADO_MAX} días hábiles</strong> (${esc(fechasArmado().largo)}) y recién después se despacha.</span></label>
     <div class="err" id="ckErr" role="alert"></div>`;
   const pie = () => {
     const sub = totalCarrito(), env = entrega === 'envio' ? envio : 0;
@@ -795,6 +804,10 @@ async function checkout(){
       if (!datos.provincia) return mostrarErr('Elegí tu provincia.', '#fProv');
       if (datos.localidad.length < 2) return mostrarErr('Escribí tu localidad.', '#fLoc');
     } else if (datos.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(datos.email)) return mostrarErr('Revisá el email, o dejalo vacío.', '#fMail');
+    if (!$('#fAcepto').checked){
+      const l = $('#lAcepto'); l.classList.remove('mal'); void l.offsetWidth; l.classList.add('mal');
+      return mostrarErr(`Para confirmar, tildá que entendés que el pedido se arma en ${ARMADO_MIN} a ${ARMADO_MAX} días hábiles.`, '#fAcepto');
+    }
     datos.direccion = entrega === 'envio' ? `sucursal de Correo Argentino (${datos.localidad}, ${datos.provincia})` : '';
     store.set('lilen-datos', { nombre: datos.nombre, whatsapp: datos.whatsapp, email: datos.email, provincia: datos.provincia, localidad: datos.localidad, entrega });
     const b = $('#confirmar'); b.disabled = true; b.textContent = 'Confirmando…';
@@ -823,6 +836,30 @@ async function checkout(){
   }
 }
 
+// ---------- días de armado ----------
+// Los pedidos se arman de 4 a 7 días hábiles (no es el envío). Se cuentan desde que hacen la compra,
+// salteando sábados, domingos y feriados nacionales. Agregar acá los feriados de cada año.
+const ARMADO_MIN = 4, ARMADO_MAX = 7;
+const FERIADOS = new Set([
+  '2026-12-08','2026-12-25',
+  '2027-01-01','2027-02-08','2027-02-09','2027-03-24','2027-03-25','2027-03-26','2027-04-02','2027-05-01','2027-05-25',
+  '2027-06-17','2027-06-20','2027-07-09','2027-08-16','2027-10-11','2027-11-22','2027-12-08','2027-12-25'
+]);
+function diaHabil(d){ const k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); return d.getDay() !== 0 && d.getDay() !== 6 && !FERIADOS.has(k); }
+function sumarHabiles(desde, n){ const d = new Date(desde); d.setHours(12, 0, 0, 0); while (n > 0){ d.setDate(d.getDate() + 1); if (diaHabil(d)) n--; } return d; }
+function fechasArmado(desde){
+  const a = sumarHabiles(desde || new Date(), ARMADO_MIN), b = sumarHabiles(desde || new Date(), ARMADO_MAX);
+  const largo = d => d.toLocaleDateString('es-AR', { weekday:'long' }) + ' ' + d.toLocaleDateString('es-AR', { day:'numeric', month:'long' });
+  const corto = d => d.toLocaleDateString('es-AR', { day:'numeric', month:'numeric' });
+  return { largo: `entre el ${largo(a)} y el ${largo(b)}`, corto: `entre el ${corto(a)} y el ${corto(b)}` };
+}
+function cajaArmado(desde, entrega){
+  const f = fechasArmado(desde);
+  return `<div class="armado">Tu pedido se arma en ${ARMADO_MIN} a ${ARMADO_MAX} días hábiles. Va a estar listo
+    <strong class="fechas">${esc(f.largo)}</strong>
+    <p>${entrega === 'envio' ? 'Recién ahí lo despachamos por Correo Argentino: el viaje hasta tu sucursal es aparte.' : 'Te avisamos por WhatsApp cuando esté listo para retirar.'} Solo armamos pedidos abonados.</p></div>`;
+}
+
 function linkPedido(token){ return location.origin + location.pathname + '?pedido=' + token; }
 function filaCopia(label, valor){ return valor ? `<div class="fila" style="align-items:center;padding:6px 0"><div><div class="hint">${label}</div><div style="font-weight:500">${esc(valor)}</div></div><button class="copiar" data-copy="${esc(valor)}">Copiar</button></div>` : ''; }
 function activarCopias(root){ root.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); toast('Copiado'); } catch { toast(b.dataset.copy); } }); }
@@ -834,10 +871,12 @@ function datosPago(total){
 function confirmado(res, resumen, datos){
   $('#cartTitle').textContent = 'Pedido reservado';
   const vence = new Date(res.vence_en).toLocaleString('es-AR', { weekday:'long', day:'numeric', month:'numeric', hour:'2-digit', minute:'2-digit' });
-  const msg = `¡Hola! Hice el pedido #${res.id} en la tienda:\n${resumen.map(r => '• ' + r).join('\n')}\n${res.envio ? `Envío: ${plata(res.envio)}\n` : ''}Total: ${plata(res.total)}\nEntrega: ${datos.entrega === 'envio' ? 'envío a ' + datos.direccion : 'retiro'}\nNombre: ${datos.nombre}\n\nTe mando el comprobante 👇\n${linkPedido(res.token)}`;
+  const armado = fechasArmado(res.creado ? new Date(res.creado) : new Date());
+  const msg = `¡Hola! Hice el pedido #${res.id} en la tienda:\n${resumen.map(r => '• ' + r).join('\n')}\n${res.envio ? `Envío: ${plata(res.envio)}\n` : ''}Total: ${plata(res.total)}\nEntrega: ${datos.entrega === 'envio' ? 'envío a ' + datos.direccion : 'retiro'}\nNombre: ${datos.nombre}\n\nEntiendo que mi pedido se arma en ${ARMADO_MIN} a ${ARMADO_MAX} días hábiles (${armado.corto}).\n\nTe mando el comprobante 👇\n${linkPedido(res.token)}`;
   const wa = waUrl(msg);
   $('#cartBody').innerHTML = `
     <p style="margin-top:0">Pedido <strong>#${res.id}</strong>. Te guardamos las prendas hasta el <strong>${esc(vence)}</strong>.</p>
+    ${cajaArmado(res.creado ? new Date(res.creado) : new Date(), datos.entrega)}
     <p><strong>1.</strong> Transferí el total:</p>${datosPago(res.total)}
     <p><strong>2.</strong> Mandanos el comprobante por WhatsApp con el botón de abajo. El mensaje ya va armado con tu pedido.</p>
     <p class="hint">Podés ver el estado de tu pedido cuando quieras desde <a href="${esc(linkPedido(res.token))}">este link</a>.</p>`;
@@ -855,6 +894,7 @@ async function verPedidoToken(token){
   const prendas = data.items.reduce((t, i) => t + (i.cant || 0), 0);
   $('#pedidoBody').innerHTML = `<p style="margin-top:0">Pedido <strong>#${data.id}</strong> <span class="estado ${esc(data.estado)}">${ESTADOS[data.estado] || esc(data.estado)}</span>
       <span class="n-prendas">${prendas} ${prendas === 1 ? 'prenda' : 'prendas'}</span></p>
+    ${['pendiente', 'pagado'].includes(data.estado) ? cajaArmado(new Date(data.creado), data.entrega) : ''}
     <div class="ped-items">${data.items.map((i, k) => { const f = (i.fotos || [])[0]; return `<div class="ped-item">
       ${f ? `<button class="ped-foto" data-k="${k}" aria-label="Ver fotos de ${esc(i.nombre)}"><img src="${esc(f)}" alt="" loading="lazy"></button>` : '<div class="ped-foto sin">Sin foto</div>'}
       <div class="ped-txt"><div><strong>${i.cant} ×</strong> ${esc(i.nombre)}</div>
