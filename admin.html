@@ -114,7 +114,7 @@ const sb = supabase.createClient('https://jqqtjygmdoadofarnbco.supabase.co', 'sb
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const plata = n => new Intl.NumberFormat('es-AR', { style:'currency', currency:'ARS', maximumFractionDigits:0 }).format(n || 0);
-const fecha = d => new Date(d).toLocaleString('es-AR', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' });
+const fecha = d => { const x = new Date(d); return x.toLocaleString('es-AR', { day:'2-digit', month:'2-digit', ...(x.getFullYear() !== new Date().getFullYear() ? { year:'numeric' } : {}), hour:'2-digit', minute:'2-digit' }); };
 function toast(m){ const t = $('#toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', 2200); }
 const em = e => (e && e.message) || 'Error';
 const ESTADOS = { pendiente:'Esperando pago', pagado:'Pagado', enviado:'Enviado', entregado:'Entregado', cancelado:'Cancelado', vencido:'Vencido' };
@@ -170,6 +170,7 @@ function login(msg){
 // ---------- pedidos ----------
 let fotosPedidos = new Map();
 const abiertos = new Set();   // pedidos desplegados
+let buscaPed = '', topePed = 100;   // búsqueda de pedidos y cuántos se muestran
 // Visor de fotos a pantalla completa (se cierra tocando afuera, con la ✕ o con Escape)
 function verFotos(pr){
   if (!pr || !pr.fotos || !pr.fotos.length) return;
@@ -200,15 +201,25 @@ async function pedidos(){
   avisarMeta();
   await sb.rpc('tienda_liberar_vencidos');
   const fs = ['pendiente','pagado','enviado','entregado','vencido','cancelado','todos'];
-  let q = sb.from('tienda_pedidos').select('*, tienda_pedido_items(*, tienda_variantes(producto_id))').order('creado', { ascending:false }).limit(100);
-  if (filtro !== 'todos') q = q.eq('estado', filtro);
+  let q = sb.from('tienda_pedidos').select('*, tienda_pedido_items(*, tienda_variantes(producto_id))').order('creado', { ascending:false }).limit(topePed);
+  const bq = buscaPed.trim();
+  if (bq){
+    // Busca en todos los estados: número de pedido, nombre, teléfono o email
+    const t = bq.replace(/^#/, '').replace(/[,()*%]/g, ' ').trim(), dig = t.replace(/\D/g, '');
+    const cond = [`nombre.ilike.*${t}*`, `email.ilike.*${t}*`];
+    if (/^\d+$/.test(t) && t.length <= 6) cond.push(`id.eq.${t}`);
+    if (dig.length >= 4) cond.push(`whatsapp.ilike.*${dig.slice(-8)}*`);
+    q = q.or(cond.join(','));
+  } else if (filtro !== 'todos') q = q.eq('estado', filtro);
   // Fotos de los productos: por el artículo del pedido, o por el nombre si el talle/artículo se borró
   const [{ data, error }, { data: prods }] = await Promise.all([q, sb.from('tienda_productos').select('id, nombre, fotos').limit(5000)]);
   const porId = new Map((prods || []).map(x => [x.id, x]));
   const porNombre = new Map((prods || []).map(x => [x.nombre.trim().toLowerCase(), x]));
   const prodDe = i => porId.get(i.tienda_variantes && i.tienda_variantes.producto_id) || porNombre.get((i.nombre || '').trim().toLowerCase()) || null;
   fotosPedidos = new Map();
-  M.innerHTML = `<div class="filters">${fs.map(f => `<button class="chip ${f === filtro ? 'on' : ''}" data-f="${f}">${f === 'todos' ? 'Todos' : ESTADOS[f]}</button>`).join('')}</div>
+  M.innerHTML = `<div class="row" style="margin-top:14px"><input id="qPed" type="search" placeholder="Buscar pedido: número, nombre, teléfono o email" value="${esc(buscaPed)}" style="flex:1;width:auto">
+      ${bq ? '<button class="link-btn" id="limpiarPed">Limpiar</button>' : ''}</div>
+    ${bq ? `<p class="muted" style="font-size:13px;margin:8px 0 0">Buscando en todos los pedidos</p>` : `<div class="filters">${fs.map(f => `<button class="chip ${f === filtro ? 'on' : ''}" data-f="${f}">${f === 'todos' ? 'Todos' : ESTADOS[f]}</button>`).join('')}</div>`}
     ${error ? `<div class="card">${esc(em(error))}</div>` : ''}
     ${(data || []).length ? '' : '<p class="muted" style="padding:30px 0;text-align:center">No hay pedidos acá.</p>'}
     ${(data || []).length > 1 ? `<div class="row" style="margin:4px 0 8px"><span class="muted sp" style="font-size:13px">${data.length} pedidos · tocá uno para ver el detalle</span>
@@ -230,8 +241,13 @@ async function pedidos(){
       </div>`; }).join('')}</div>
       ${p.estado === 'pendiente' ? `<div class="muted" style="font-size:12px;margin-bottom:8px">Se libera el stock el ${fecha(p.vence_en)} si no paga.</div>` : ''}
       <div class="row">${acciones(p.estado).map(([e, t, c]) => `<button class="btn ${c}" data-p="${p.id}" data-e="${e}">${t}</button>`).join('')}</div>
-      </div></details>`; }).join('')}`;
-  M.querySelectorAll('.chip').forEach(b => b.onclick = () => { filtro = b.dataset.f; pedidos(); });
+      </div></details>`; }).join('')}
+    ${(data || []).length === topePed ? '<div style="text-align:center;margin:14px 0"><button class="btn sec" id="masPed">Ver más pedidos</button></div>' : ''}`;
+  M.querySelectorAll('.chip').forEach(b => b.onclick = () => { filtro = b.dataset.f; topePed = 100; pedidos(); });
+  const qi = $('#qPed'); let tq;
+  qi.oninput = () => { clearTimeout(tq); tq = setTimeout(() => { buscaPed = qi.value; topePed = 100; pedidos().then(() => { const n = $('#qPed'); if (n){ n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }); }, 450); };
+  const lp = $('#limpiarPed'); if (lp) lp.onclick = () => { buscaPed = ''; topePed = 100; pedidos(); };
+  const mp = $('#masPed'); if (mp) mp.onclick = () => { topePed += 100; mp.disabled = true; mp.textContent = 'Cargando…'; pedidos(); };
   // Se recuerda qué pedidos estaban abiertos, así al marcar uno como pagado no se cierra todo
   M.querySelectorAll('details.ped').forEach(d => d.ontoggle = () => { const id = +d.dataset.ped; d.open ? abiertos.add(id) : abiertos.delete(id); });
   const at = $('#abrirTodos'), ct = $('#cerrarTodos');
