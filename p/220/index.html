@@ -264,21 +264,27 @@ fbq('track', 'PageView');
 </header>
 
 <main>
-  <section class="hero wrap">
-    <h1>Lilén <span>Márquez</span></h1>
-    <div class="hero-pie">
-      <div>
-        <p>Indumentaria femenina desde Buenos Aires. Jeans, camperas, conjuntos y lo nuevo de cada semana, con envíos a todo el país.</p>
-        <a class="btn-ver" href="#catalogo">Ver productos</a>
-      </div>
-      <div class="arcos" id="arcos" aria-hidden="true"><div class="arco"></div><div class="arco"></div><div class="arco"></div></div>
-    </div>
-  </section>
+  <section class="ficha wrap" id="ficha">
+<style>.ficha{padding-top:24px;padding-bottom:28px}.ficha .miga{font-size:13px;color:var(--muted);margin:0 0 14px}.ficha .miga a{color:inherit}.ficha .f-grid{display:grid;gap:22px}@media(min-width:760px){.ficha .f-grid{grid-template-columns:minmax(0,420px) 1fr;gap:40px;align-items:start}}.ficha .f-foto img{width:100%;height:auto;border-radius:18px;display:block;background:var(--card)}.ficha h1{margin:0 0 8px;font:italic 400 clamp(34px,6vw,58px)/1 var(--display);letter-spacing:-.02em}.ficha .f-precio{font-size:24px;font-weight:600;margin:0 0 14px}.ficha .f-dato{margin:0 0 6px;color:var(--muted)}.ficha .f-desc{margin:14px 0 18px;white-space:pre-line}.ficha .f-mas{margin-top:26px}.ficha .f-mas h2{font-size:15px;font-weight:600;margin:0 0 8px}.ficha .f-mas ul{margin:0;padding-left:18px;columns:2;column-gap:24px}.ficha .f-mas li{margin:0 0 4px}.ficha .f-mas a{color:var(--ink)}</style>
+<p class="miga"><a href="/">Inicio</a> › <span>Pantalones</span></p>
+<div class="f-grid">
+<div class="f-foto"><img src="/p/220/foto.jpg" alt="Wide Leg Winter" width="600" height="866"></div>
+<div class="f-info">
+<h1>Wide Leg Winter</h1>
+<p class="f-precio">$25.000</p>
+<p class="f-dato">Talles: 36, 38, 42</p>
+<p class="f-desc">Wide Leg Tiro Alto Rígido con Reguladores 💗</p>
+<a class="btn-ver" href="/p/220/" onclick="event.preventDefault();verProducto(220)">Elegir talle y comprar</a>
+<nav class="f-mas" aria-label="Más prendas"><h2>Más de Pantalones</h2><ul><li><a href="/p/89/">Wide Print Clear</a></li><li><a href="/p/91/">Palazo Doble Cintura</a></li><li><a href="/p/109/">Palazo Vintage</a></li><li><a href="/p/123/">Wide Lenny</a></li><li><a href="/p/124/">Wide Sandy</a></li><li><a href="/p/134/">Wide Menta</a></li><li><a href="/p/148/">Mom Blue</a></li><li><a href="/p/162/">Sastrero Promo</a></li></ul></nav>
+</div>
+</div>
+<div id="arcos" hidden></div>
+</section>
 
   <div class="filtros" id="catalogo"><div class="wrap"><div class="chips" id="chips" role="group" aria-label="Categorías"></div></div></div>
   <div class="wrap">
     <p class="resultado" id="resultado"></p>
-    <div class="grid" id="grid"><a class="prod" href="/?p=220"><div class="ph"><img src="foto.jpg" alt="Wide Leg Winter" width="600" height="866"></div><h3>Wide Leg Winter</h3><div class="precio">$25.000</div><p class="hint">Talles: 36, 38, 42</p><p class="desc">Wide Leg Tiro Alto Rígido con Reguladores 💗</p></a></div>
+    <div class="grid" id="grid"><a class="prod" href="/p/220/"><div class="ph"><img src="foto.jpg" alt="Wide Leg Winter" width="600" height="866"></div><h3>Wide Leg Winter</h3><div class="precio">$25.000</div><p class="hint">Talles: 36, 38, 42</p><p class="desc">Wide Leg Tiro Alto Rígido con Reguladores 💗</p></a></div>
     <div class="mas" id="mas" hidden><button class="btn-sec" id="btnMas">Ver más productos</button></div>
   </div>
 
