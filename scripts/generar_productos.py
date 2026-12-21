@@ -108,12 +108,12 @@ def envio_y_devolucion(costo_envio):
 ENVIO = DEVOLUCION = None
 
 
-def pagina(p, foto, tam):
+def pagina(p, foto, tam, todos=()):
     pid = p["id"]
     minimo, varia, talles, colores, hay = resumen(p)
     precio = ("Desde " if varia else "") + plata(minimo)
     url = f"{SITIO}/p/{pid}/"
-    tienda = f"/?p={pid}"
+    tienda = f"/p/{pid}/"
     titulo = f"{p['nombre']} | Lilén Márquez"
     partes = [precio]
     if talles:
@@ -169,7 +169,48 @@ def pagina(p, foto, tam):
                + (f'<p class="hint">Colores: {e(", ".join(colores))}</p>' if colores else '')
                + (f'<p class="desc">{e(desc_extra)}</p>' if desc_extra else '')
                + '</a></div>')
-    return armar_desde_tienda(cabeza, tarjeta)
+    return armar_desde_tienda(cabeza, tarjeta, ficha(p, foto, tam, precio, talles, colores, desc_extra, hay, todos))
+
+
+def ficha(p, foto, tam, precio, talles, colores, desc, hay, todos):
+    """Lo primero que ve Google (y la clienta al cerrar la prenda): la ficha de esa prenda con su propio <h1>,
+    en lugar del cartel grande de la tienda. Así cada página es única y no una copia de la home.
+    Abajo, links a otras prendas de la misma categoría para que Google las encuentre más rápido."""
+    e = lambda s: html.escape(str(s), quote=True)
+    pid, cat = p["id"], (p.get("categoria") or "").strip()
+    parecidos = [x for x in todos if x["id"] != pid and cat and (x.get("categoria") or "").strip() == cat]
+    if len(parecidos) < 8:
+        parecidos += [x for x in todos if x["id"] != pid and x not in parecidos][: 8 - len(parecidos)]
+    # rotamos según el id para que no todas las páginas linkeen a las mismas prendas
+    if parecidos:
+        k = pid % len(parecidos)
+        parecidos = (parecidos[k:] + parecidos[:k])[:8]
+    links = "".join(f'<li><a href="/p/{x["id"]}/">{e(x["nombre"])}</a></li>' for x in parecidos)
+    miga = f'<a href="/">Inicio</a>' + (f' › <span>{e(cat)}</span>' if cat else '')
+    return (
+        '<section class="ficha wrap" id="ficha">\n'
+        '<style>.ficha{padding-top:24px;padding-bottom:28px}.ficha .miga{font-size:13px;color:var(--muted);margin:0 0 14px}'
+        '.ficha .miga a{color:inherit}.ficha .f-grid{display:grid;gap:22px}'
+        '@media(min-width:760px){.ficha .f-grid{grid-template-columns:minmax(0,420px) 1fr;gap:40px;align-items:start}}'
+        '.ficha .f-foto img{width:100%;height:auto;border-radius:18px;display:block;background:var(--card)}'
+        '.ficha h1{margin:0 0 8px;font:italic 400 clamp(34px,6vw,58px)/1 var(--display);letter-spacing:-.02em}'
+        '.ficha .f-precio{font-size:24px;font-weight:600;margin:0 0 14px}.ficha .f-dato{margin:0 0 6px;color:var(--muted)}'
+        '.ficha .f-desc{margin:14px 0 18px;white-space:pre-line}.ficha .f-mas{margin-top:26px}'
+        '.ficha .f-mas h2{font-size:15px;font-weight:600;margin:0 0 8px}.ficha .f-mas ul{margin:0;padding-left:18px;columns:2;column-gap:24px}'
+        '.ficha .f-mas li{margin:0 0 4px}.ficha .f-mas a{color:var(--ink)}</style>\n'
+        f'<p class="miga">{miga}</p>\n<div class="f-grid">\n'
+        + (f'<div class="f-foto"><img src="/p/{pid}/foto.jpg" alt="{e(p["nombre"])}" width="{tam[0]}" height="{tam[1]}"></div>\n' if foto else '')
+        + '<div class="f-info">\n'
+        f'<h1>{e(p["nombre"])}</h1>\n<p class="f-precio">{e(precio)}</p>\n'
+        + (f'<p class="f-dato">Talles: {e(", ".join(talles))}</p>\n' if talles else '')
+        + (f'<p class="f-dato">Colores: {e(", ".join(colores))}</p>\n' if colores else '')
+        + ('' if hay else '<p class="f-dato">Sin stock por ahora</p>\n')
+        + (f'<p class="f-desc">{e(desc)}</p>\n' if desc else '<p class="f-desc">Envíos a todo el país.</p>\n')
+        + f'<a class="btn-ver" href="/p/{pid}/" onclick="event.preventDefault();verProducto({pid})">Elegir talle y comprar</a>\n'
+        + (f'<nav class="f-mas" aria-label="Más prendas"><h2>{"Más de " + e(cat) if cat else "Más prendas"}</h2><ul>{links}</ul></nav>\n' if links else '')
+        + '</div>\n</div>\n'
+        '<div id="arcos" hidden></div>\n'   # la tienda pinta fotos ahí; en la ficha no se muestra
+        '</section>')
 
 
 # La página de cada prenda es la tienda misma (index.html) con su propio título, datos para compartir y para Google,
@@ -177,16 +218,19 @@ def pagina(p, foto, tam):
 _PLANTILLA = None
 _HEAD_TIENDA = re.compile(r"<title>.*?</title>.*?<meta property=\"og:locale\" content=\"es_AR\">\n", re.S)
 _GRILLA = '<div class="grid" id="grid"><div class="vacio">Cargando productos…</div></div>'
+_HERO = re.compile(r'<section class="hero wrap">.*?</section>', re.S)
 
 
-def armar_desde_tienda(cabeza, tarjeta):
+def armar_desde_tienda(cabeza, tarjeta, ficha_html=None):
     global _PLANTILLA
     if _PLANTILLA is None:
         with open(os.path.join(RAIZ, "index.html"), encoding="utf-8") as f:
             _PLANTILLA = f.read()
-        if len(_HEAD_TIENDA.findall(_PLANTILLA)) != 1 or _PLANTILLA.count(_GRILLA) != 1:
+        if len(_HEAD_TIENDA.findall(_PLANTILLA)) != 1 or _PLANTILLA.count(_GRILLA) != 1 or len(_HERO.findall(_PLANTILLA)) != 1:
             sys.exit("index.html cambió y no encuentro dónde poner los datos de la prenda: revisar generar_productos.py")
     pagina = _HEAD_TIENDA.sub(lambda m: cabeza + "\n", _PLANTILLA, count=1)
+    if ficha_html:
+        pagina = _HERO.sub(lambda m: ficha_html, pagina, count=1)
     return pagina.replace(_GRILLA, tarjeta, 1)
 
 
@@ -226,7 +270,7 @@ def main():
         if not tam and os.path.exists(destino):
             os.remove(destino)
             fotos_usadas.pop(pid, None)
-        cambios += escribir(os.path.join(CARPETA, pid, "index.html"), pagina(p, bool(tam), tam))
+        cambios += escribir(os.path.join(CARPETA, pid, "index.html"), pagina(p, bool(tam), tam, productos))
 
     # Productos que ya no están visibles: se borra su página (el link igual lleva a la tienda por 404.html)
     for nombre in os.listdir(CARPETA) if os.path.isdir(CARPETA) else []:
