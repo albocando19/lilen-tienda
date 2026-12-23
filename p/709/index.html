@@ -989,7 +989,7 @@ async function verCuenta(){
   }
   B.innerHTML = `<p style="margin-top:0">${esc(session.user.email)}</p><p class="lbl">Mis pedidos</p><div id="misPed" class="hint">Cargando…</div>
     <div style="margin-top:24px"><button class="btn ghost" id="salir">Salir de la cuenta</button></div>`;
-  $('#salir').onclick = async () => { await sb.auth.signOut(); cerrar(); toast('Saliste de la cuenta'); };
+  $('#salir').onclick = async () => { await sb.auth.signOut({ scope: 'local' }); cerrar(); toast('Saliste de la cuenta'); };
   const { data } = await sb.from('tienda_pedidos').select('id, token, estado, total, creado').order('creado', { ascending:false }).limit(30);
   $('#misPed').innerHTML = (data || []).length ? data.map(p => `<div class="fila" style="border-bottom:1px solid var(--line);padding:10px 0;color:var(--ink)">
       <span>#${p.id} · ${new Date(p.creado).toLocaleDateString('es-AR')} <span class="estado ${esc(p.estado)}">${ESTADOS[p.estado]}</span></span>
